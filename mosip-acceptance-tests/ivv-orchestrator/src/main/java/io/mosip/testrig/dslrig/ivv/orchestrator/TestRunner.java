@@ -146,8 +146,9 @@ public class TestRunner {
 		List<String> suitefiles = new ArrayList<String>();
 		String os = System.getProperty("os.name");
 		LOGGER.info(os);
-		if (checkRunType().contains("IDE") || os.toLowerCase().contains("windows") == true) {
-			homeDir = new File(TestResources.getResourcePath().replace("/MosipTestResource/MosipTemporaryTestResource", "") + "testngFile");
+		if (checkRunType().contains("IDE")) {
+			homeDir = new File(TestResources.getResourcePath().replace("/MosipTestResource/MosipTemporaryTestResource", "")
+					.replace("\\MosipTestResource\\MosipTemporaryTestResource", "") + "testngFile");
 			LOGGER.info("IDE Home Dir=" + homeDir);
 		} else {
 			homeDir = new File(getGlobalResourcePath() + "/testngFile");
