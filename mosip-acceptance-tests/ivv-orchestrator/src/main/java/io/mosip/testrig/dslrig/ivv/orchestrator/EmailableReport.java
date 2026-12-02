@@ -132,6 +132,7 @@ public class EmailableReport implements IReporter {
 		if (orignialReportFile.exists()) {
 			if (orignialReportFile.renameTo(newReportFile)) {
 				orignialReportFile.delete();
+				renameReportParts(orignialReportFile, newReportFile);
 				logger.info("Report File re-named successfully!");
 				try {
 					excelFilePath = HtmlToExcelReport.CreateExcelReport(
@@ -145,6 +146,7 @@ public class EmailableReport implements IReporter {
 					// Upload each artifact independently so one failure (e.g. missing Excel
 					// baseline in Docker) does not skip the error report.
 					uploadReportToS3(s3Adapter, "Main report", newString, newReportFile);
+					uploadReportParts(s3Adapter, newReportFile);
 
 					String extentReportName = BaseTestCaseUtil.getExtentReportName();
 					if (extentReportName != null) {
@@ -163,6 +165,7 @@ public class EmailableReport implements IReporter {
 
 					// Prefer the file already written under TestNG outputDirectory
 					uploadReportToS3(s3Adapter, "Failed/error report", failedReportName, failedDigestReportFile);
+					uploadReportParts(s3Adapter, failedDigestReportFile);
 				}
 
 			} else {
@@ -170,6 +173,38 @@ public class EmailableReport implements IReporter {
 			}
 		} else {
 			logger.error("Original report File does not exist!");
+		}
+	}
+
+	private static String reportStem(File reportFile) {
+		String name = reportFile.getName();
+		int dot = name.lastIndexOf('.');
+		return dot > 0 ? name.substring(0, dot) : name;
+	}
+
+	private void renameReportParts(File fromReport, File toReport) {
+		File from = new File(fromReport.getParentFile(), reportStem(fromReport) + ".d");
+		File to = new File(toReport.getParentFile(), reportStem(toReport) + ".d");
+		if (!from.isDirectory() || from.equals(to)) {
+			return;
+		}
+		if (!from.renameTo(to)) {
+			logger.error("Could not rename scenario parts from " + from.getAbsolutePath() + " to "
+					+ to.getAbsolutePath());
+		}
+	}
+
+	private void uploadReportParts(S3Adapter s3Adapter, File reportFile) {
+		File dir = new File(reportFile.getParentFile(), reportStem(reportFile) + ".d");
+		File[] parts = dir.listFiles();
+		if (parts == null) {
+			return;
+		}
+		String prefix = reportStem(reportFile) + ".d/";
+		for (File part : parts) {
+			if (part.isFile()) {
+				uploadReportToS3(s3Adapter, "Scenario part", prefix + part.getName(), part);
+			}
 		}
 	}
 
