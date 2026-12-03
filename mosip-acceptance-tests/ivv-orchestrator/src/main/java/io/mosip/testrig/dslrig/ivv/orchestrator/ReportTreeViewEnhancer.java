@@ -25,7 +25,6 @@ import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
 
 
@@ -127,10 +126,10 @@ public final class ReportTreeViewEnhancer {
                     + "apply({openMatching:!!selectedStep()});});"
                     + "apply();})();</script>";
 
-    private static final String REPORT_UX_MARKER = "report-ux-v5";
+    private static final String REPORT_UX_MARKER = "report-ux-v4";
 
     private static final String[] REPORT_UX_LEGACY_MARKERS = {
-        "/*report-ux-v1*/", "/*report-ux-v2*/", "/*report-ux-v3*/", "/*report-ux-v4*/"
+        "/*report-ux-v1*/", "/*report-ux-v2*/", "/*report-ux-v3*/"
     };
 
     // Scenario bodies are stored gzip+base64 (or JSON text in older reports) in
@@ -173,32 +172,13 @@ public final class ReportTreeViewEnhancer {
                     + "el.title=name+(status&&status!=='unknown'?' — '+status:'');"
                     + "if(info.href){el.href=info.href;}"
                     + "td.appendChild(el);});});}"
-                    + "function decodeText(text){var bin=atob(String(text||'').trim()),u=new Uint8Array(bin.length);"
+                    + "function decode(src){if(src.type==='application/json')return Promise.resolve(JSON.parse(src.textContent));"
+                    + "var bin=atob(src.textContent.trim()),u=new Uint8Array(bin.length);"
                     + "for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);"
                     + "return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}"
-                    + "function decode(src){if(src.type==='application/json')return Promise.resolve(JSON.parse(src.textContent));"
-                    + "return decodeText(src.textContent);}"
-                    + "function partsBase(){var path=location.pathname||'';var slash=path.lastIndexOf('/');"
-                    + "var name='';try{name=decodeURIComponent(path.slice(slash+1));}catch(e){name=path.slice(slash+1);}"
-                    + "return name.replace(/\\.html?$/i,'')+'.d/';}"
-                    + "function loadExternal(id){window.__fold=window.__fold||{};"
-                    + "if(window.__fold[id])return decodeText(window.__fold[id]);"
-                    + "return new Promise(function(ok,bad){var s=document.createElement('script');"
-                    + "s.src=partsBase()+id+'.js';"
-                    + "s.onload=function(){if(window.__fold[id])ok(decodeText(window.__fold[id]));"
-                    + "else bad(new Error('empty scenario part'));};"
-                    + "s.onerror=function(){bad(new Error('scenario part not found'));};"
-                    + "document.head.appendChild(s);});}"
                     + "function fill(card){if(card._fill)return card._fill;"
                     + "var body=card.querySelector('.scenario-fold-body'),src=card.querySelector('script.scenario-fold-src');"
-                    + "if(!body){card._fill=Promise.resolve(body);return card._fill;}"
-                    + "if(!src){var id=card.getAttribute('data-scenario-anchor');"
-                    + "if(!id){card._fill=Promise.resolve(body);return card._fill;}"
-                    + "body.textContent='Loading\u2026';"
-                    + "card._fill=loadExternal(id)"
-                    + ".then(function(h){body.innerHTML=h;},function(e){body.textContent='Could not load scenario details: '+e.message;})"
-                    + ".then(function(){addCopy(body);linkifyDeps(body);return body;});"
-                    + "return card._fill;}"
+                    + "if(!body||!src){card._fill=Promise.resolve(body);return card._fill;}"
                     + "body.textContent='Loading\u2026';"
                     + "card._fill=Promise.resolve().then(function(){return decode(src);})"
                     + ".then(function(h){body.innerHTML=h;},function(e){body.textContent='Could not load scenario details: '+e.message;})"
@@ -691,6 +671,9 @@ public final class ReportTreeViewEnhancer {
     /** Stream-shrink pass runs when the on-disk report is at least this large. */
     private static final int REPORT_STREAM_TRUNCATE_MIN_BYTES = 8 * 1024 * 1024;
 
+    /** Skip tree-view enhancement above this in-memory size (plain HTML kept). */
+    private static final int REPORT_TREE_VIEW_MAX_ENHANCE_INPUT_CHARS = 80_000_000;
+
     private enum TextareaScanState {
         NORMAL,
         TEXTAREA_TAG,
@@ -717,9 +700,17 @@ public final class ReportTreeViewEnhancer {
             streamPrepareReportIfLarge(target, log);
             String html = Files.readString(target, StandardCharsets.UTF_8);
             html = applyReportPayloadLimits(html);
+            if (html.length() > REPORT_TREE_VIEW_MAX_ENHANCE_INPUT_CHARS) {
+                log.warn(
+                        "ReportTreeViewEnhancer: report still too large for tree-view enhancement ("
+                                + html.length()
+                                + " chars > limit "
+                                + REPORT_TREE_VIEW_MAX_ENHANCE_INPUT_CHARS
+                                + "); leaving plain HTML.");
+                return true;
+            }
             if (html.contains("report-shell")) {
-                String patched = deferScenarioBodies(
-                        applyReportPayloadLimits(patchExistingTreeViewReport(html)), partsDirFor(target));
+                String patched = deferScenarioBodies(applyReportPayloadLimits(patchExistingTreeViewReport(html)));
                 if (!patched.equals(html)) {
                     Path parent = target.getParent();
                     if (parent == null) {
@@ -746,7 +737,7 @@ public final class ReportTreeViewEnhancer {
             }
             log.info("ReportTreeViewEnhancer: enhancement starting (" + html.length() + " characters).");
             String expanded = enhanceExpanded(html);
-            String enhanced = deferScenarioBodies(expanded, partsDirFor(target));
+            String enhanced = deferScenarioBodies(expanded);
             Path parent = target.getParent();
             if (parent == null) {
                 log.error("ReportTreeViewEnhancer: cannot resolve parent directory for " + target);
@@ -1291,31 +1282,9 @@ public final class ReportTreeViewEnhancer {
             out = in.resolveSibling(stem + "-enhanced-sample.html");
         }
         String html = Files.readString(in, StandardCharsets.UTF_8);
-        if (rebuild) {
-            html = rebuild(html);
-        } else if (html.contains("scenario-fold-src")) {
-            html = inflateDeferredScenarioBodies(html);
-        }
-        if (out.getParent() != null) {
-            Files.createDirectories(out.getParent());
-        }
-        Files.writeString(out, html, StandardCharsets.UTF_8);
-        Logger log = Logger.getLogger("io.mosip.dsl.ivv.report.treeview");
-        log.setLevel(Level.INFO);
-        boolean ok = enhanceReportFileInPlace(out.toFile(), log);
-        long bytes = Files.size(out);
-        Path parts = partsDirFor(out);
-        long partCount = 0;
-        if (Files.isDirectory(parts)) {
-            try (java.util.stream.Stream<Path> listed = Files.list(parts)) {
-                partCount = listed.count();
-            }
-        }
-        System.out.println("Wrote " + out.toAbsolutePath() + " (" + bytes + " bytes, enhanced=" + ok
-                + ", parts=" + partCount + " in " + parts.toAbsolutePath() + ")");
-        if (!ok) {
-            System.exit(1);
-        }
+        String result = rebuild ? rebuild(html) : enhance(html);
+        Files.writeString(out, result, StandardCharsets.UTF_8);
+        System.out.println("Wrote " + out + " (" + result.length() + " chars)");
     }
 
     /**
@@ -2305,46 +2274,22 @@ public final class ReportTreeViewEnhancer {
     }
 
     /**
-     * Moves each scenario card body out of the HTML the browser parses on open.
-     * When {@code partsDir} is set, each body is a small {@code <stem>.d/<anchor>.js} file
-     * loaded only when that scenario is opened, so first load stays the summary and sidebar
-     * no matter how large the run is. A null directory keeps the older inline gzip script
-     * (single-file sample output). The scenario title stays in the empty H3.
-     * Run {@link ReportIntegrityValidator} on the HTML before this pass: step ids
+     * Moves each scenario card body (everything after its H3) into a gzip+base64
+     * {@code <script type="application/gzip" class="scenario-fold-src">}. The browser keeps
+     * script text as one inert string, so opening a full-run report no longer builds hundreds
+     * of thousands of elements and tens of thousands of textareas up front, and the file is a
+     * fraction of the size (endpoint scanners such as Sophos hold the first open of a large
+     * HTML file for tens of seconds). {@link #REPORT_UX_SCRIPT} unpacks a body when its card
+     * is opened. The scenario title is copied into the empty H3 so collapsed cards stay
+     * readable. Run {@link ReportIntegrityValidator} on the HTML before this pass: step ids
      * are not visible afterwards.
      */
     static String deferScenarioBodies(String html) {
-        return deferScenarioBodies(html, null);
-    }
-
-    static Path partsDirFor(Path reportFile) {
-        String name = reportFile.getFileName().toString();
-        int dot = name.lastIndexOf('.');
-        String stem = dot > 0 ? name.substring(0, dot) : name;
-        return reportFile.resolveSibling(stem + ".d");
-    }
-
-    static String deferScenarioBodies(String html, Path partsDir) {
         if (html == null || !html.contains(SCENARIO_SECTION_OPEN)) {
             return html;
         }
         Map<String, String> failedStepByAnchor = failedStepLabelsFromNav(html);
-        if (partsDir != null) {
-            try {
-                if (Files.isDirectory(partsDir)) {
-                    try (java.util.stream.Stream<Path> listed = Files.list(partsDir)) {
-                        for (Path child : listed.toList()) {
-                            Files.deleteIfExists(child);
-                        }
-                    }
-                } else {
-                    Files.createDirectories(partsDir);
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        StringBuilder out = new StringBuilder(Math.min(html.length(), 2_000_000));
+        StringBuilder out = new StringBuilder(html.length() / 3);
         int cursor = 0;
         int sec = html.indexOf(SCENARIO_SECTION_OPEN);
         while (sec >= 0) {
@@ -2382,15 +2327,10 @@ public final class ReportTreeViewEnhancer {
                         out.append(buildFailedStepJumpButton(last.id, label));
                     }
                 }
-                out.append(SCENARIO_FOLD_BODY_OPEN).append(" hidden></div>");
-                String packed = gzipBase64(body);
-                if (partsDir != null && anchorId != null && !anchorId.isBlank()) {
-                    writeScenarioPart(partsDir, anchorId, packed);
-                } else {
-                    out.append("<script type=\"application/gzip\" class=\"scenario-fold-src\">")
-                            .append(packed)
-                            .append("</script>");
-                }
+                out.append(SCENARIO_FOLD_BODY_OPEN)
+                        .append(" hidden></div><script type=\"application/gzip\" class=\"scenario-fold-src\">")
+                        .append(gzipBase64(body))
+                        .append("</script>");
                 cursor = close;
             }
             sec = next;
@@ -2453,19 +2393,6 @@ public final class ReportTreeViewEnhancer {
             return body;
         }
         return body.substring(0, m.start()) + body.substring(m.end());
-    }
-
-    private static void writeScenarioPart(Path partsDir, String anchorId, String packed) {
-        String safe = anchorId.replaceAll("[^A-Za-z0-9_-]", "");
-        if (safe.isEmpty()) {
-            return;
-        }
-        String js = "window.__fold=window.__fold||{};window.__fold[\"" + safe + "\"]=\"" + packed + "\";";
-        try {
-            Files.writeString(partsDir.resolve(safe + ".js"), js, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     private static String gzipBase64(String s) {
