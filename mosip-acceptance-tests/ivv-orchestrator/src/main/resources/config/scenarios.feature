@@ -8328,3 +8328,241 @@ And I get uin by rid where source registration ID is the saved second registrati
 And I verify notification where notification type is updated, and email is the saved email
 Then I check ridstage where registration ID is the saved second registration ID, and RID stage is PRINT_SERVICE, and stage status is PROCESSED
 And I delete packet data
+
+  @scenario_291
+  @Positive_Test
+  @persona_ResidentMaleAdult
+  @group_Adult_New
+  Scenario: Adult NEW packet is processed and biometric quality tags stored by packet creator match the tags on the registration
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved registration ID
+Then I check tags where registration ID is the saved registration ID
+Then I verify packet manager objects where registration ID is the saved registration ID, and packet process is NEW, and expectation is present
+And I delete packet data
+
+  @scenario_292
+  @Negative_Test
+  @persona_ResidentMaleAdult
+  @group_Adult_Update
+  Scenario: Resident gets UIN then an UPDATE packet created with consent disagreed is rejected
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false, and registration status or invalidation flag is null, and negative test or signature flag is yes
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved registration ID
+And I get uin by rid where source registration ID is the saved registration ID and store result in UIN
+And I get email by uin where resident UIN is the saved UIN and store result in email
+And I verify notification where notification type is UIN Generated, and email is the saved email
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false, and registration status or invalidation flag is null, and negative test or signature flag is no
+And I update demo or bio details where bio type is 0, and miss fields is 0, and update attributes is name, and persona file is the saved persona file path
+And I update resident with uin where persona file path is the saved persona file path, and UIN is the saved UIN
+And I get packet template where packet type is UPDATE, and persona file path is the saved persona file path and store result in update packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved update packet template path and store result in second registration ID
+And I check status where packet status is REREGISTER, and registration ID is the saved second registration ID
+And I delete packet data
+
+  @scenario_293
+  @Negative_Test
+  @persona_ResidentMaleAdult
+  @group_Lost_UIN
+  Scenario: Resident gets UIN then a Lost packet created with consent disagreed is rejected
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false, and registration status or invalidation flag is null, and negative test or signature flag is yes
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in rid new
+And I check status where packet status is PROCESSED, and registration ID is rid new
+And I get uin by rid where source registration ID is rid new and store result in UIN
+And I get email by uin where resident UIN is the saved UIN and store result in email
+And I verify notification where notification type is UIN Generated, and email is the saved email
+And I wait where wait seconds is 90
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false, and registration status or invalidation flag is null, and negative test or signature flag is no
+And I update resident with uin where persona file path is the saved persona file path, and UIN is the saved UIN
+And I get packet template where packet type is LOST, and persona file path is the saved persona file path and store result in lost template
+And I packetcreator where packet type is LOST, and template path is lost template and store result in packet zip path
+And I ridsync where packet type is LOST, and packet zip path is the saved packet zip path and store result in rid lost
+And I packetsync where packet zip path is the saved packet zip path
+And I check status where packet status is REREGISTER, and registration ID is rid lost
+And I delete packet data
+
+  @scenario_294
+  @Negative_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_Death
+  Scenario: Adult gets UIN then CRVS death packet with an invalid deceased UIN is rejected
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Female and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved registration ID
+And I get uin by rid where source registration ID is the saved registration ID and store result in UIN
+And I get email by uin where resident UIN is the saved UIN and store result in email
+And I verify notification where notification type is UIN Generated, and email is the saved email
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_DEATH, and parameter 3 is the saved persona file path, and parameter 4 is true, and parameter 5 is 1234567890 and store result in second registration ID
+And I sync external packet where packet zip path is the saved second registration ID
+Then I checkstatus regproc where packet status is REJECTED, and registration ID is the saved second registration ID
+And I delete packet data
+
+  @scenario_295
+  @Negative_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_Death
+  Scenario: Adult gets UIN then a CRVS death packet with declaredAsDeceased N stays resumable
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Female and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved registration ID
+And I get uin by rid where source registration ID is the saved registration ID and store result in UIN
+And I get email by uin where resident UIN is the saved UIN and store result in email
+And I verify notification where notification type is UIN Generated, and email is the saved email
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I set packet field where field name is crvsDeclaredAsDeceased, and field value is N
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_DEATH, and parameter 3 is the saved persona file path, and parameter 4 is true, and parameter 5 is the saved UIN and store result in second registration ID
+And I sync external packet where packet zip path is the saved second registration ID
+Then I checkstatus regproc where packet status is RESUMABLE, and registration ID is the saved second registration ID
+And I delete packet data
+
+  @scenario_296
+  @Positive_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_Death
+  Scenario: Adult gets UIN then a CRVS death packet with a future deceased declaration date is processed
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Female and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved registration ID
+And I get uin by rid where source registration ID is the saved registration ID and store result in UIN
+And I get email by uin where resident UIN is the saved UIN and store result in email
+And I verify notification where notification type is UIN Generated, and email is the saved email
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I set packet field where field name is crvsDeceasedDeclarationDate, and field value is 2099/01/01
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_DEATH, and parameter 3 is the saved persona file path, and parameter 4 is true, and parameter 5 is the saved UIN and store result in second registration ID
+And I sync external packet where packet zip path is the saved second registration ID
+Then I check ridstage where registration ID is the saved second registration ID, and RID stage is INTERNAL_WORKFLOW_ACTION, and stage status is PROCESSED
+And I delete packet data
+
+  @scenario_297
+  @Negative_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_Death
+  Scenario: Adult gets UIN then a second CRVS death packet for the same UIN is rejected
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Female and store result in persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path and store result in packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved packet template path and store result in registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved registration ID
+And I get uin by rid where source registration ID is the saved registration ID and store result in UIN
+And I get email by uin where resident UIN is the saved UIN and store result in email
+And I verify notification where notification type is UIN Generated, and email is the saved email
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_DEATH, and parameter 3 is the saved persona file path, and parameter 4 is true, and parameter 5 is the saved UIN and store result in second registration ID
+And I sync external packet where packet zip path is the saved second registration ID
+Then I check ridstage where registration ID is the saved second registration ID, and RID stage is INTERNAL_WORKFLOW_ACTION, and stage status is SUCCESS
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_DEATH, and parameter 3 is the saved persona file path, and parameter 4 is true, and parameter 5 is the saved UIN and store result in third registration ID
+And I sync external packet where packet zip path is the saved third registration ID
+Then I checkstatus regproc where packet status is REJECTED, and registration ID is the saved third registration ID
+And I delete packet data
+
+  @scenario_298
+  @Negative_Test
+  @persona_ResidentMaleAdult
+  @group_Quality_Correction
+  Scenario: Low quality NEW waits for correction then a biometric correction packet with consent disagreed fails packet validation
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false, and registration status or invalidation flag is null, and negative test or signature flag is yes
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path
+And I update demo or bio details where bio type is 0, and miss fields is 0, and update attributes is email=additionalReqId_91, and persona file is the saved persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved persona file path, and biometric quality score is 15 and store result in packet template path
+And I packetcreator where packet type is NEW, and template path is the saved packet template path and store result in packet zip path
+And I ridsync where packet type is NEW, and packet zip path is the saved packet zip path and store result in registration ID
+And I packetsync where packet zip path is the saved packet zip path
+Then I check ridstage where registration ID is the saved registration ID, and RID stage is INTERNAL_WORKFLOW_ACTION, and stage status is SUCCESS, and sub-status is RPR-WIA-001
+Then I check tags where registration ID is the saved registration ID
+Then I get additional req id where email prefix is additionalReqId_91 and store result in additional req id
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false, and registration status or invalidation flag is null, and negative test or signature flag is no
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path2
+And I get packet template where packet type is BIOMETRIC_CORRECTION, and persona file path is the saved persona file path2 and store result in template path2
+And I packetcreator where packet type is BIOMETRIC_CORRECTION, and template path is the saved template path2, and additional info request ID is additional req id and store result in zip packet path2
+And I ridsync where packet type is BIOMETRIC_CORRECTION, and packet zip path is the saved zip packet path2, and additional info request ID is additional req id and store result in second registration ID
+And I packetsync where packet zip path is the saved zip packet path2
+Then I check ridstage where registration ID is the saved second registration ID, and RID stage is VALIDATE_PACKET, and stage status is FAILED
+Then I check ridstage where registration ID is the saved second registration ID, and RID stage is INTERNAL_WORKFLOW_ACTION, and stage status is FAILED
+And I delete packet data
+
+  @scenario_299
+  @Negative_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_New
+  Scenario: Minor CRVS new packet with an introducer token is rejected
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I get ping health where component is targetenv
+And I get resident data where persona type is minor, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_NEW, and parameter 3 is the saved persona file path, and parameter 4 is true and store result in registration ID
+And I sync external packet where packet zip path is the saved registration ID
+Then I checkstatus regproc where packet status is REJECTED, and registration ID is the saved registration ID
+And I delete packet data
+
+  @scenario_300
+  @Negative_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_New
+  Scenario: Adult CRVS new packet with an introducer token is rejected
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in persona file path
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_NEW, and parameter 3 is the saved persona file path, and parameter 4 is true and store result in registration ID
+And I sync external packet where packet zip path is the saved registration ID
+Then I checkstatus regproc where packet status is REJECTED, and registration ID is the saved registration ID
+And I delete packet data
+
+  @scenario_301
+  @Negative_Test
+  @persona_ResidentFemaleAdult
+  @group_CRVS_New
+  Scenario: Infant CRVS new packet with an invalid center fails command validation
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I get ping health where component is targetenv
+And I set packet field where field name is mosip.test.regclient.centerid, and field value is 00000
+And I get resident data where persona type is infant, and guardian flag is false, and gender and biometric flags is Female and store result in persona file path
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_NEW, and parameter 3 is the saved persona file path, and parameter 4 is true and store result in registration ID
+And I sync external packet where packet zip path is the saved registration ID
+Then I check ridstage where registration ID is the saved registration ID, and RID stage is CMD_VALIDATION, and stage status is FAILED
+And I delete packet data
