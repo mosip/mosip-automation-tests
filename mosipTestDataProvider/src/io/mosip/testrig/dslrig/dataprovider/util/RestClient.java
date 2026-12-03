@@ -1485,11 +1485,6 @@ public class RestClient {
 		String result = "";
 		try (CloseableHttpClient httpClient = HttpClients.createDefault();) {
 			httpRCapture.setEntity(new StringEntity(jsonBody));
-			httpRCapture.setConfig(org.apache.http.client.config.RequestConfig.custom()
-					.setExpectContinueEnabled(false)
-					.setConnectTimeout(10000)
-					.setSocketTimeout(30000)
-					.build());
 			HttpResponse response = httpClient.execute(httpRCapture);
 			int code = response.getStatusLine().getStatusCode();
 			StringBuilder respHeaders = new StringBuilder();

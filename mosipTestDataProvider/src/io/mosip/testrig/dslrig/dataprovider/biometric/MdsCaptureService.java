@@ -96,20 +96,13 @@ public final class MdsCaptureService {
 			try {
 				if (val == null || val.equals("") || val.equals(FALSE)) {
 
-					Object mdsPortValue = VariableManager.getVariableValue(VariableManager.NS_DEFAULT, "mdsport");
-					Object profilePathValue = VariableManager.getVariableValue(VariableManager.NS_DEFAULT, "mdsprofilepath");
-					if (mdsPortValue == null || profilePathValue == null) {
-						throw new IllegalStateException("MDS defaults missing. mdsport=" + mdsPortValue
-								+ " mdsprofilepath=" + profilePathValue + " resourceRoot="
-								+ io.mosip.testrig.dslrig.dataprovider.util.DataProviderConstants.getResource());
-					}
-					val = mdsPortValue.toString();
-					mdsprofilePath = profilePathValue.toString();
+					val = VariableManager.getVariableValue(VariableManager.NS_DEFAULT, "mdsport").toString();
+					mdsprofilePath = VariableManager.getVariableValue(VariableManager.NS_DEFAULT, "mdsprofilepath")
+							.toString();
 
 					Path p12path = null;
-					Object invalidCertValue = VariableManager.getVariableValue(contextKey, "invalidCertFlag");
-					boolean invalidCertFlag = invalidCertValue != null
-							&& Boolean.parseBoolean(invalidCertValue.toString());
+					boolean invalidCertFlag = Boolean
+							.parseBoolean(VariableManager.getVariableValue(contextKey, "invalidCertFlag").toString());
 
 					if (invalidCertFlag)
 						p12path = Paths.get(
@@ -132,17 +125,6 @@ public final class MdsCaptureService {
 							}
 						} catch (Exception e) {
 							logger.error("Exception occured during startSBI " + contextKey, e);
-							try {
-								java.nio.file.Files.writeString(
-										java.nio.file.Path.of("mds-capture-error.log"),
-										"startSBI " + contextKey + " " + e + " cause="
-												+ (e.getCause() == null ? "" : e.getCause()) + "\n",
-										java.nio.file.StandardOpenOption.CREATE,
-										java.nio.file.StandardOpenOption.APPEND);
-							} catch (Exception ignored) {
-								// keep going
-							}
-							CentralizedMockSBI.stopSBI(contextKey);
 						}
 						if (port != 0) {
 							RestClient.logInfo(contextKey, "Found the port " + contextKey + " port number is: " + port);
@@ -154,13 +136,6 @@ public final class MdsCaptureService {
 
 					if (port == 0) {
 						logger.error("Unable to find the port " + contextKey + " port number is: " + port);
-						try {
-							java.nio.file.Files.writeString(java.nio.file.Path.of("mds-capture-error.log"),
-									"port0 " + contextKey + " cwd=" + new java.io.File(".").getCanonicalPath() + "\n",
-									java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-						} catch (Exception ignored) {
-							// keep going
-						}
 						return null;
 					}
 
@@ -203,14 +178,6 @@ public final class MdsCaptureService {
 					return new MDSRCaptureModel();
 			} catch (Throwable t) {
 				logger.error(" Port issue " + contextKey, t);
-				try {
-					java.nio.file.Files.writeString(
-							java.nio.file.Path.of("mds-capture-error.log"),
-							contextKey + " " + t + "\n" + java.util.Arrays.toString(t.getStackTrace()) + "\n",
-							java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-				} catch (Exception ignored) {
-					// keep the original failure
-				}
 				return null;
 			}
 
