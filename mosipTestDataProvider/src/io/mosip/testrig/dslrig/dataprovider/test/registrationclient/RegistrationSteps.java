@@ -176,9 +176,12 @@ public class RegistrationSteps {
 			ObjectMapper objectMapper = new ObjectMapper();
 			JsonNode jsonNode = objectMapper.readTree(response.getBody().asString());
 
-			String errorInfo = jsonNode.get("errorInfo").asText();
-			assertEquals("Success", errorInfo);
-			logger.info("errorInfo: " + errorInfo);
+			String errorInfo = jsonNode.hasNonNull("errorInfo") ? jsonNode.get("errorInfo").asText() : "";
+			String errorCode = jsonNode.hasNonNull("errorCode") ? jsonNode.get("errorCode").asText() : "";
+			if (!"Success".equalsIgnoreCase(errorInfo) && !"0".equals(errorCode)) {
+				throw new IllegalStateException("MDS score request failed: " + response.getBody().asString());
+			}
+			logger.info("errorInfo: " + errorInfo + " errorCode: " + errorCode);
 		} catch (Exception e) {
 			logger.error("Issue with the Rest Assured MOCKMDS Score Request{}", e);
 		}

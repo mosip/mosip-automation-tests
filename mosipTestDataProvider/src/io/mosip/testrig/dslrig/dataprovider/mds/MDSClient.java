@@ -353,7 +353,7 @@ public class MDSClient implements MDSClientInterface {
 		jsonReq.put("env", "Developer");
 		jsonReq.put("purpose", "Registration");
 		jsonReq.put("specVersion", "0.9.5");
-		jsonReq.put("timeout", "120000");
+		jsonReq.put("timeout", 120000);
 		jsonReq.put("captureTime", CommonUtil.getUTCDateTime(null));
 		jsonReq.put("domainUri", "automated");
 		jsonReq.put("transactionId", "123456789123");
