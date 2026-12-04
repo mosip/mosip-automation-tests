@@ -8,6 +8,7 @@ import com.aventstack.extentreports.ExtentTest;
 import io.mosip.testrig.dslrig.ivv.core.base.StepInterface;
 import io.mosip.testrig.dslrig.ivv.core.dtos.Scenario;
 import io.mosip.testrig.dslrig.ivv.e2e.methods.ClearRunCache;
+import io.mosip.testrig.dslrig.ivv.e2e.methods.DeleteCertificatesAndOnboardingPartners;
 
 /**
  * Runs scenario steps from {@link ScenarioExecutionState#getStepIndex()} until completion
@@ -61,8 +62,10 @@ public final class ScenarioStepExecutor {
 			st.setState(state.getStore());
 			st.setStep(step);
 
-			if (state.isAfterSuiteClearCacheOnly() && !(st instanceof ClearRunCache)) {
-				String skipStepMsg = identifier + " - skipped (running only clear run cache)";
+			if (state.isAfterSuiteClearCacheOnly() && !(st instanceof ClearRunCache)
+					&& !(st instanceof DeleteCertificatesAndOnboardingPartners)) {
+				String skipStepMsg = identifier
+						+ " - skipped (running only clear run cache and partner cleanup)";
 				logger.info(skipStepMsg);
 				extentTest.skip(skipStepMsg);
 				state.setStepIndex(stepIndex + 1);

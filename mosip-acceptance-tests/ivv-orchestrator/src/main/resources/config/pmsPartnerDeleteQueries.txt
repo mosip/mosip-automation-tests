@@ -1,0 +1,10 @@
+#####  DB queries to tear down partners registered by this DSL run.
+#####  ${currentModule} is replaced by DBManager.executeQueries (same as the other delete files).
+
+DELETE FROM partner_policy_request WHERE part_id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
+DELETE FROM partner_policy WHERE part_id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
+DELETE FROM partner_contact WHERE partner_id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
+DELETE FROM misp_license WHERE misp_id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
+DELETE FROM misp WHERE id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
+DELETE FROM partner_h WHERE id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
+DELETE FROM partner WHERE id IN ('${currentModule}_pid', '${currentModule}_ekyc_pid', '${currentModule}_device_pid', '${currentModule}_ftm_pid')
