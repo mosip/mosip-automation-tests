@@ -44,6 +44,8 @@ public class GenerateAuthCertifcates extends BaseTestCaseUtil implements StepInt
 	}
 
 	private void generateAuthenticationCertificates() {
+		runReportedOperation("Delete onboarded partners from the previous run",
+				DeleteCertificatesAndOnboardingPartners::deleteOnboardedPartners);
 		runReportedOperation("Delete existing authentication certificates",
 				PartnerRegistration::deleteCertificates);
 		runReportedOperation("Generate authentication certificate thumbprints",
