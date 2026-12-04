@@ -637,7 +637,7 @@ public class Orchestrator {
 		String identifier = null;
 		boolean afterSuiteClearCacheOnly = scenario.getId().equalsIgnoreCase("AFTER_SUITE");
 		if (afterSuiteClearCacheOnly) {
-			String msg = "AFTER_SUITE runs only 'I clear run cache'; other teardown steps are skipped";
+			String msg = "AFTER_SUITE runs 'I clear run cache' and 'I delete certificates and onboarding partners'; other teardown steps are skipped";
 			logger.info(msg);
 			extentTest.info(msg);
 		}
