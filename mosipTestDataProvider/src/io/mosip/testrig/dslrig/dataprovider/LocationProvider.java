@@ -29,13 +29,14 @@ public class LocationProvider {
 
 	public static ApplicationConfigIdSchema generate( String langCode, int count,String contextKey) {
 
-		ApplicationConfigIdSchema ret = null;
 		try {
-			ret = MosipMasterData.getPreregLocHierarchy(langCode,count,contextKey);
+			return MosipMasterData.getPreregLocHierarchy(langCode,count,contextKey);
 		}catch(Exception ex){
-			logger.error(ex.getMessage());
+			String detail = "Could not build location data for language " + langCode + ": "
+					+ (ex.getMessage() != null ? ex.getMessage() : ex.getClass().getName());
+			logger.error(detail, ex);
+			throw new IllegalStateException(detail, ex);
 		}
-		return ret;
 	}
 
 	public static Hashtable<String,List<MosipLocationModel>> generate_old(int count, String country,String contextKey) {

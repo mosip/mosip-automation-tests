@@ -50,6 +50,8 @@ import io.mosip.testrig.dslrig.dataprovider.util.DataProviderConstants;
 import io.mosip.testrig.dslrig.dataprovider.util.Gender;
 import io.mosip.testrig.dslrig.dataprovider.util.ResidentAttribute;
 import io.mosip.testrig.dslrig.dataprovider.util.RestClient;
+import io.mosip.testrig.dslrig.dataprovider.util.internalapi.InternalApiLogCollector;
+import io.mosip.testrig.dslrig.dataprovider.util.internalapi.InternalApiManualRecorder;
 import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
 import io.restassured.response.Response;
 
@@ -519,7 +521,9 @@ public  class MosipMasterData {
 	        String schemaTitle = "";
 	        JSONArray screens = resolveScreens(resp, processKey);
 	        if (screens == null || screens.length() == 0) {
-	            logger.warn("No screens found in idschema/latest response for processKey={}", processKey);
+	            String detail = idSchemaUnavailableMessage(url, processKey, resp);
+	            logger.error(detail);
+	            recordIdSchemaFailure(contextKey, url, detail);
 	            return tbl;
 	        }
 	        for (int i = 0; i < screens.length(); i++) {
@@ -571,6 +575,60 @@ public  class MosipMasterData {
 	        logger.error("Error processing ID schema: " + e.getMessage(), e);
 	    }
 	    return tbl;
+	}
+
+	/**
+	 * Same as {@link #getIDSchemaLatestVersion(String)} but fails with the URL and what the response
+	 * actually contained, instead of letting callers hit an empty table.
+	 */
+	public static Hashtable<Double, Properties> requireIDSchemaLatestVersion(String contextKey) {
+		Hashtable<Double, Properties> tbl = getIDSchemaLatestVersion(contextKey);
+		if (tbl == null || tbl.isEmpty()) {
+			throw new IllegalStateException(idSchemaUnavailableMessage(getIdSchemaLatestUrl(contextKey),
+					resolveIdSchemaProcessKey(contextKey), fetchIdSchemaLatestResponse(contextKey)));
+		}
+		return tbl;
+	}
+
+	private static String idSchemaUnavailableMessage(String url, String processKey, JSONObject resp) {
+		StringBuilder sb = new StringBuilder("ID schema is unusable: GET ").append(url);
+		if (resp == null) {
+			return sb.append(" failed or returned no body (see the failed call in the internal API log)").toString();
+		}
+		sb.append(" returned no form screens for ").append(processKey)
+				.append(" (expected response.").append(processKey).append(".screens[*].fields).");
+		Object errors = resp.opt("errors");
+		if (errors instanceof JSONArray && ((JSONArray) errors).length() > 0) {
+			sb.append(" Response errors: ").append(truncate(errors.toString(), 500)).append('.');
+		}
+		List<String> processBlocks = new ArrayList<>();
+		for (String key : resp.keySet()) {
+			if (key.endsWith("Process")) {
+				JSONObject block = resp.optJSONObject(key);
+				JSONArray blockScreens = block == null ? null : block.optJSONArray("screens");
+				processBlocks.add(key + "=" + (blockScreens == null ? "no screens" : blockScreens.length() + " screens"));
+			}
+		}
+		sb.append(" Process blocks: ").append(processBlocks.isEmpty() ? "none" : processBlocks).append('.');
+		sb.append(" Top-level keys: ").append(new ArrayList<>(resp.keySet())).append('.');
+		sb.append(" The response is cached for the run; restart packet creator after fixing the schema.");
+		return sb.toString();
+	}
+
+	private static void recordIdSchemaFailure(String contextKey, String url, String detail) {
+		try {
+			boolean alreadyRecorded = InternalApiLogCollector.snapshot(contextKey).stream()
+					.anyMatch(e -> url.equals(e.getUrl()) && detail.equals(e.getErrorMessage()));
+			if (!alreadyRecorded) {
+				InternalApiManualRecorder.recordFailure(contextKey, "GET", url, "", "", detail);
+			}
+		} catch (Exception e) {
+			logger.debug("Could not record idschema failure for {}: {}", contextKey, e.getMessage());
+		}
+	}
+
+	private static String truncate(String value, int max) {
+		return value.length() <= max ? value : value.substring(0, max) + "...";
 	}
 
 	private static JSONArray resolveScreens(JSONObject resp, String processKey) {
@@ -1216,7 +1274,7 @@ public  class MosipMasterData {
 		}
 		ApplicationConfigIdSchema idschema =  new ApplicationConfigIdSchema();
 
-		Hashtable<Double,Properties> tblSchema = getIDSchemaLatestVersion(contextKey);
+		Hashtable<Double,Properties> tblSchema = requireIDSchemaLatestVersion(contextKey);
 		List<MosipIDSchema> idSchemaList = (List<MosipIDSchema>) tblSchema.get( tblSchema.keys().nextElement()).get("schemaList");
 		List<MosipIDSchema> locSchemaList = new ArrayList<MosipIDSchema>();
 		for(MosipIDSchema s: idSchemaList) {
