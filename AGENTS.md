@@ -147,14 +147,13 @@ separate, manual step described in each module's `AGENTS.md`.
   `PacketUtilityRunlog.txt`). Check `git status` before committing broad
   directory adds.
 - The `mosip-packet-creator/src/main/resources/dockersupport/centralized/mosip-packet-creator/resource/privatekeys/`
-  folder contains a registration-client key file (named after a
-  `qa-upgrade2` environment host) that is already tracked in git history
-  for this repo. Real private keys are never permitted here — do not
-  add further ones or other environment-specific credential files. If
-  this existing key hasn't been confirmed as synthetic/test-only, treat
-  it as compromised: it needs to be rotated/revoked by whoever owns
-  that QA environment and removed from tracked resources (and ideally
-  from git history), not left as-is.
+  path is where the packet creator writes machine keys at runtime (the
+  folder is created on demand). Do not commit any key or other
+  environment-specific credential file here. A registration-client key
+  named after a `qa-upgrade2` host was previously tracked and has been
+  removed from the tree, but it still exists in git history: unless
+  confirmed synthetic/test-only, treat it as compromised and have the
+  owner of that QA environment rotate/revoke it.
 - `mosip-acceptance-tests/ivv-orchestrator` contains several `.temp-*`
   classpath-arg files checked into `src/` from prior local runs — these
   are historical artifacts already in the repo, not something to emulate;
