@@ -54,7 +54,7 @@ public class PacketTemplateProvider {
 
 	public ContextSchemaDetail getSchema(String contextKey) {
 		ContextSchemaDetail contextSchemaDetail = new ContextSchemaDetail();
-		contextSchemaDetail.setAllSchema(MosipMasterData.getIDSchemaLatestVersion(contextKey));
+		contextSchemaDetail.setAllSchema(MosipMasterData.requireIDSchemaLatestVersion(contextKey));
 		contextSchemaDetail.setSchemaVersion(contextSchemaDetail.getAllSchema().keys().nextElement());
 		contextSchemaDetail.setSchema((List<MosipIDSchema>) contextSchemaDetail.getAllSchema()
 				.get(contextSchemaDetail.getSchemaVersion()).get("schemaList"));

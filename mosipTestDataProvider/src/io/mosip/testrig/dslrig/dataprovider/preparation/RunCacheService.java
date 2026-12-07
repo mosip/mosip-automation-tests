@@ -97,7 +97,7 @@ public final class RunCacheService {
 
 		try {
 			VariableManager.setVariableValue(contextKey, "process", "NEW");
-			MosipMasterData.getIDSchemaLatestVersion(contextKey);
+			MosipMasterData.requireIDSchemaLatestVersion(contextKey);
 			MosipMasterData.getIDSchemaSchemaLatestVersion(contextKey);
 			summary.put("idSchemaLatest", "ok");
 		} catch (Exception e) {

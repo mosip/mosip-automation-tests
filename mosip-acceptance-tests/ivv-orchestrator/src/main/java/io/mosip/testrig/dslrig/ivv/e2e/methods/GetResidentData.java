@@ -120,12 +120,23 @@ public class GetResidentData extends BaseTestCaseUtil implements StepInterface {
 		cleanData();
 		Response response = packetUtility.generateResident(ageCategory, bSkipGuardian, missFields, documentCategory,
 				lowQualityDocument, genderAndBioFlag, step);
-		JSONObject jsonObject = new JSONObject(response.getBody().asString());
-		JSONArray resp = new JSONObject(response.getBody().asString()).getJSONArray("response");
-		if (!jsonObject.getString("status").equalsIgnoreCase("success")) {
+		String body = response.getBody().asString();
+		JSONObject jsonObject;
+		try {
+			jsonObject = new JSONObject(body);
+		} catch (Exception e) {
 			this.hasError = true;
-			throw new RigInternalError(response.getBody().asString());
+			throw new RigInternalError("Persona generation failed in packet creator (HTTP " + response.getStatusCode()
+					+ "): " + body);
 		}
+		if (!"success".equalsIgnoreCase(jsonObject.optString("status")) || jsonObject.optJSONArray("response") == null) {
+			this.hasError = true;
+			String code = jsonObject.optString("code", "");
+			String message = jsonObject.optString("message", "");
+			throw new RigInternalError("Persona generation failed in packet creator (HTTP " + response.getStatusCode()
+					+ ")" + (code.isEmpty() ? "" : " [" + code + "]") + ": " + (message.isEmpty() ? body : message));
+		}
+		JSONArray resp = jsonObject.getJSONArray("response");
 		for (int i = 0; i < resp.length(); i++) {
 			JSONObject obj = resp.getJSONObject(i);
 			String resFilePath = obj.get("path").toString();

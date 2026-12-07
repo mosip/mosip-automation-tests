@@ -54,12 +54,31 @@ public final class ErrorCodes {
 
 
     public static String message(String key, Object... args) {
-        String template = props.getProperty(key, key);
+        String template = props.getProperty(key);
+        if (template == null) {
+            return keyWithArgs(key, args);
+        }
         try {
             return MessageFormat.format(template, args);
         } catch (Exception e) {
             logger.warn("Failed to format message for key {}", key, e);
-            return template;
+            return keyWithArgs(key, args);
         }
+    }
+
+    /** Used when no template is loaded (e.g. the image has no config/error-codes.properties), so the cause is not dropped. */
+    private static String keyWithArgs(String key, Object... args) {
+        StringBuilder sb = new StringBuilder(String.valueOf(key));
+        if (args != null) {
+            String separator = ": ";
+            for (Object arg : args) {
+                if (arg == null || arg.toString().isBlank()) {
+                    continue;
+                }
+                sb.append(separator).append(arg);
+                separator = "; ";
+            }
+        }
+        return sb.toString();
     }
 }

@@ -175,7 +175,8 @@ public class PacketUtility extends BaseTestCaseUtil {
 
 		if (!response.getBody().asString().toLowerCase().contains(SUCCESS)) {
 			this.hasError = true;
-			throw new RigInternalError("Unable to get residentData from packet utility");
+			throw new RigInternalError("Unable to get residentData from packet utility (HTTP "
+					+ response.getStatusCode() + "): " + response.getBody().asString());
 		}
 		JSONArray resp = new JSONObject(response.getBody().asString()).getJSONArray(RESPONSE);
 		List<String> residentPaths = new ArrayList<>();

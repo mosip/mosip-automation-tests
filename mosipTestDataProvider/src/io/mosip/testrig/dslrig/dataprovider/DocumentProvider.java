@@ -118,7 +118,7 @@ public class DocumentProvider {
         List<MosipIDSchema> docSchema = new ArrayList<>();
 
         Hashtable<Double, Properties> schema =
-                MosipMasterData.getIDSchemaLatestVersion(contextKey);
+                MosipMasterData.requireIDSchemaLatestVersion(contextKey);
 
         Double schemaVersion = schema.keySet().iterator().next();
 
