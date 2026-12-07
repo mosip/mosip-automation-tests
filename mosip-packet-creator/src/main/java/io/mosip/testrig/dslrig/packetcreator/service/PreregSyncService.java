@@ -7,8 +7,6 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
-import java.util.Properties;
-
 import jakarta.annotation.PostConstruct;
 
 import org.json.JSONObject;
@@ -85,19 +83,15 @@ public class PreregSyncService {
 
     public String downloadPreregPacket(String preregId, String contextKey) throws Exception{
 
+    	String ctxBaseUrl = baseUrl;
     	if(contextKey != null && !contextKey.equals("")) {
-
-    		Properties props = contextUtils.loadServerContext(contextKey);
-    		props.forEach((k,v)->{
-    			if(k.toString().equals("mosip.test.baseurl")) {
-    				baseUrl = v.toString().trim();
-    			}
-
-    		});
+    		String pv = contextUtils.loadServerContext(contextKey).getProperty("mosip.test.baseurl");
+    		if (pv != null)
+    			ctxBaseUrl = pv.trim();
     	}
 
     	logger.info("Before getPreReg");
-		JSONObject preregResponse = apiUtil.getPreReg(baseUrl,baseUrl + syncapi+"/"+preregId, new JSONObject(), new JSONObject(),contextKey);
+		JSONObject preregResponse = apiUtil.getPreReg(ctxBaseUrl,ctxBaseUrl + syncapi+"/"+preregId, new JSONObject(), new JSONObject(),contextKey);
 		logger.info("Downloaded data for prereg id {} ", preregResponse.getString("pre-registration-id"));
 		Path temPath = Path.of(workDirectory, preregId+".zip");
 		byte[] bytes=Base64.getDecoder().decode(preregResponse.getString("zip-bytes"));
