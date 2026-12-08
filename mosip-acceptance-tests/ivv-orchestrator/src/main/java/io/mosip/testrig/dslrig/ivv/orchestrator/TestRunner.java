@@ -40,9 +40,6 @@ public class TestRunner {
 	private static volatile boolean resourcePathsInitialized;
 
 	public static void main(String[] args) {
-		if (System.getProperty("env.testLevel") == null || System.getProperty("env.testLevel").isBlank()) {
-			System.setProperty("env.testLevel", "regression");
-		}
 		initializeResourcePaths();
 		removeOldMosipTestTestResource();
 		if (checkRunType().equalsIgnoreCase("JAR")) {
@@ -52,7 +49,7 @@ public class TestRunner {
 		copyTestResources();
 		BaseTestCase.environment = System.getProperty("env.user");
 		BaseTestCase.ApplnURI = System.getProperty("env.endpoint");
-		BaseTestCase.testLevel = System.getProperty("env.testLevel", "regression");
+		BaseTestCase.testLevel = System.getProperty("env.testLevel");
 
 
 		String timeStamp = String.valueOf(Calendar.getInstance().getTimeInMillis());
