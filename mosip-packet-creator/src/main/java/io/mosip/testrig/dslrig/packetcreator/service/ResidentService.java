@@ -1,11 +1,15 @@
 package io.mosip.testrig.dslrig.packetcreator.service;
 
+import java.nio.file.Path;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import io.mosip.testrig.dslrig.dataprovider.models.ResidentModel;
 import io.mosip.testrig.dslrig.dataprovider.test.registrationclient.RegistrationSteps;
+import io.mosip.testrig.dslrig.packetcreator.util.PersonaPathValidator;
 import io.restassured.response.Response;
 
 @Component
@@ -13,8 +17,12 @@ public class ResidentService {
 
 	private static final Logger logger = LoggerFactory.getLogger(ResidentService.class);
 
+	@Autowired
+	private PersonaPathValidator personaPathValidator;
+
 	public String downloadCard(String personaPath, String uin, String context) throws Exception {
-		ResidentModel resident = ResidentModel.readPersona(personaPath);
+		Path safePath = personaPathValidator.validatePersonaFile(personaPath, context);
+		ResidentModel resident = ResidentModel.readPersona(safePath.toString());
 		RegistrationSteps steps = new RegistrationSteps();
 		return steps.downloadCard(resident, uin, context);
 	}

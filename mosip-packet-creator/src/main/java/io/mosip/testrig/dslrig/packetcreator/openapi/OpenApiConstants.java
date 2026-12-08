@@ -20,6 +20,7 @@ public final class OpenApiConstants {
 			4. Use Resident APIs to poll RID status and retrieve UIN.
 
 			**contextKey** must match the key used when the context was created. Most endpoints require a prior successful context initialization.
+			`GET /context/server/{contextKey}` returns a redacted view (secrets masked). Use `PATCH /context/server/{contextKey}` for partial updates.
 			""";
 
 	public static final String CONTEXT_KEY_DESC = """

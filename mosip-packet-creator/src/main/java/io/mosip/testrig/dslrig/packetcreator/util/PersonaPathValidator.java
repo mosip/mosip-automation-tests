@@ -15,16 +15,20 @@ import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
 
 /**
  * Validates persona file paths against allowed base directories to prevent path
- * traversal.
- * Guards are structured so CodeQL can recognize path sanitization (normalize,
- * {@code ..} check,
- * {@link Path#startsWith(Path)} against a trusted root) on the same expression
- * used for I/O.
+ * traversal and arbitrary file read/write.
+ * <p>
+ * Allowed roots are limited to the context mount temp, persona config path, and
+ * VariableManager-tracked scratch dirs ({@code residents_}, {@code preregIds_},
+ * {@code packets_}, {@code docs_}). The whole OS temp directory is intentionally
+ * not trusted.
  */
 @Component
 public class PersonaPathValidator {
 
 	private static final String RESIDENTS_PREFIX = "residents_";
+	private static final String PREREG_IDS_PREFIX = "preregIds_";
+	private static final String PACKETS_PREFIX = "packets_";
+	private static final String DOCS_PREFIX = "docs_";
 	private static final String MOUNTPATH = "mountPath";
 	private static final String MOSIP_TEST_TEMP = "mosip.test.temp";
 	private static final Pattern SAFE_FILE_NAME = Pattern.compile("^[a-zA-Z0-9._-]+(\\.json)?$");
@@ -33,50 +37,17 @@ public class PersonaPathValidator {
 	private String personaConfigPath;
 
 	/**
-	 * Validates and resolves a persona file path. All file existence checks use a
-	 * path
-	 * reconstructed from a trusted root plus validated relative components.
+	 * Validates an existing persona file path for read. Returns a path reconstructed
+	 * under a trusted root.
 	 */
 	public Path validatePersonaFile(String personaFilePath, String contextKey) throws IOException {
-		if (personaFilePath == null || personaFilePath.isBlank()) {
-			throw new IOException("personaFilePath is required");
-		}
-		if (personaFilePath.contains("..")) {
-			throw new IOException("Invalid persona file path");
-		}
-
-		Path resolved = Paths.get(personaFilePath).toAbsolutePath().normalize();
-		if (resolved.toString().contains("..")) {
-			throw new IOException("Invalid persona file path");
-		}
-
-		String fileName = resolved.getFileName().toString();
-		if (!SAFE_FILE_NAME.matcher(fileName).matches()) {
-			throw new IOException("Invalid persona file name");
-		}
-
-		Path matchedRoot = findMatchingAllowedRoot(resolved, contextKey);
+		Path safePath = resolveUnderAllowedRoot(personaFilePath, contextKey);
+		Path matchedRoot = findMatchingAllowedRoot(safePath, contextKey);
 		if (matchedRoot == null) {
 			throw new IOException("Persona file path is outside allowed directories");
 		}
-
 		Path normalizedRoot = matchedRoot.toAbsolutePath().normalize();
 		Path canonicalRoot = toCanonicalTrustedPath(normalizedRoot);
-
-		if (!isPathUnderRoot(resolved, normalizedRoot)) {
-			throw new IOException("Path traversal attempt detected");
-		}
-
-		Path safePath = buildPathUnderRoot(normalizedRoot, resolved);
-		if (!isPathUnderRoot(safePath, normalizedRoot)) {
-			throw new IOException("Path traversal attempt detected");
-		}
-		if (safePath.toString().contains("..")) {
-			throw new IOException("Invalid persona file path");
-		}
-		if (!safePath.startsWith(normalizedRoot) && !safePath.startsWith(canonicalRoot)) {
-			throw new IOException("Path traversal attempt detected");
-		}
 
 		Path realPath;
 		try {
@@ -94,41 +65,74 @@ public class PersonaPathValidator {
 	}
 
 	/**
-	 * Cache identity for a persona file. The timestamp is read only from a path
-	 * rebuilt under an allowed root.
+	 * Validates a persona path for write. The file need not exist yet, but its
+	 * parent directory must already exist under an allowed root.
 	 */
-	public String cacheToken(String personaFilePath, String contextKey) throws IOException {
-		if (personaFilePath == null || personaFilePath.isBlank() || personaFilePath.contains("..")) {
+	public Path validatePersonaFileForWrite(String personaFilePath, String contextKey) throws IOException {
+		Path safePath = resolveUnderAllowedRoot(personaFilePath, contextKey);
+		Path parent = safePath.getParent();
+		if (parent == null) {
 			throw new IOException("Invalid persona file path");
 		}
-		Path resolved = Paths.get(personaFilePath).toAbsolutePath().normalize();
-		if (resolved.toString().contains("..")) {
-			throw new IOException("Invalid persona file path");
-		}
-		String fileName = resolved.getFileName().toString();
-		if (!SAFE_FILE_NAME.matcher(fileName).matches()) {
-			throw new IOException("Invalid persona file name");
-		}
-		Path matchedRoot = findMatchingAllowedRoot(resolved, contextKey);
+		Path matchedRoot = findMatchingAllowedRoot(safePath, contextKey);
 		if (matchedRoot == null) {
 			throw new IOException("Persona file path is outside allowed directories");
 		}
 		Path normalizedRoot = matchedRoot.toAbsolutePath().normalize();
-		if (!resolved.startsWith(normalizedRoot)) {
+		Path canonicalRoot = toCanonicalTrustedPath(normalizedRoot);
+
+		Path realParent;
+		try {
+			realParent = parent.toRealPath();
+		} catch (IOException e) {
+			throw new IOException("Persona parent directory does not exist");
+		}
+		if (!realParent.startsWith(canonicalRoot) && !realParent.startsWith(normalizedRoot)) {
 			throw new IOException("Path traversal attempt detected");
 		}
-		Path relative = normalizedRoot.relativize(resolved);
-		if (relative.isAbsolute() || containsUnsafePathComponent(relative)) {
-			throw new IOException("Invalid persona file path");
+		if (!Files.isDirectory(realParent)) {
+			throw new IOException("Persona parent directory does not exist");
 		}
-		Path safePath = normalizedRoot;
-		for (int i = 0; i < relative.getNameCount(); i++) {
-			safePath = safePath.resolve(relative.getName(i));
+		return safePath;
+	}
+
+	/**
+	 * Cache identity for a persona file. The timestamp is read only from a path
+	 * rebuilt under an allowed root.
+	 */
+	/**
+	 * Packet templates may live in the configured template folder or in a
+	 * scratch directory this process created (for example {@code packets_}).
+	 */
+	public Path validateTemplateDirectory(String templatePacket, String configuredTemplateFolder, String contextKey)
+			throws IOException {
+		if (templatePacket == null || templatePacket.isBlank() || templatePacket.contains("..")) {
+			throw new IOException("Invalid template path");
 		}
-		safePath = safePath.toAbsolutePath().normalize();
-		if (!safePath.startsWith(normalizedRoot) || safePath.toString().contains("..")) {
-			throw new IOException("Path traversal attempt detected");
+		Path source = Paths.get(templatePacket).toAbsolutePath().normalize();
+		if (source.toString().contains("..") || !Files.isDirectory(source)) {
+			throw new IOException("Template path is outside the configured template directory");
 		}
+		Path realSource = source.toRealPath();
+		if (configuredTemplateFolder != null && !configuredTemplateFolder.isBlank()) {
+			Path allowed = Paths.get(configuredTemplateFolder).toAbsolutePath().normalize();
+			if (Files.isDirectory(allowed) && realSource.startsWith(allowed.toRealPath())) {
+				return realSource;
+			}
+		}
+		Path matchedRoot = findMatchingAllowedRoot(realSource, contextKey);
+		if (matchedRoot != null) {
+			Path normalizedRoot = matchedRoot.toAbsolutePath().normalize();
+			Path canonicalRoot = toCanonicalTrustedPath(normalizedRoot);
+			if (realSource.startsWith(canonicalRoot) || realSource.startsWith(normalizedRoot)) {
+				return realSource;
+			}
+		}
+		throw new IOException("Template path is outside the configured template directory");
+	}
+
+	public String cacheToken(String personaFilePath, String contextKey) throws IOException {
+		Path safePath = validatePersonaFile(personaFilePath, contextKey);
 		return safePath.toString() + "@" + Files.getLastModifiedTime(safePath).toMillis();
 	}
 
@@ -181,6 +185,49 @@ public class PersonaPathValidator {
 		return safeTarget;
 	}
 
+	private Path resolveUnderAllowedRoot(String personaFilePath, String contextKey) throws IOException {
+		if (personaFilePath == null || personaFilePath.isBlank()) {
+			throw new IOException("personaFilePath is required");
+		}
+		if (personaFilePath.contains("..")) {
+			throw new IOException("Invalid persona file path");
+		}
+
+		Path resolved = Paths.get(personaFilePath).toAbsolutePath().normalize();
+		if (resolved.toString().contains("..")) {
+			throw new IOException("Invalid persona file path");
+		}
+
+		String fileName = resolved.getFileName().toString();
+		if (!SAFE_FILE_NAME.matcher(fileName).matches()) {
+			throw new IOException("Invalid persona file name");
+		}
+
+		Path matchedRoot = findMatchingAllowedRoot(resolved, contextKey);
+		if (matchedRoot == null) {
+			throw new IOException("Persona file path is outside allowed directories");
+		}
+
+		Path normalizedRoot = matchedRoot.toAbsolutePath().normalize();
+		Path canonicalRoot = toCanonicalTrustedPath(normalizedRoot);
+
+		if (!isPathUnderRoot(resolved, normalizedRoot)) {
+			throw new IOException("Path traversal attempt detected");
+		}
+
+		Path safePath = buildPathUnderRoot(normalizedRoot, resolved);
+		if (!isPathUnderRoot(safePath, normalizedRoot)) {
+			throw new IOException("Path traversal attempt detected");
+		}
+		if (safePath.toString().contains("..")) {
+			throw new IOException("Invalid persona file path");
+		}
+		if (!safePath.startsWith(normalizedRoot) && !safePath.startsWith(canonicalRoot)) {
+			throw new IOException("Path traversal attempt detected");
+		}
+		return safePath;
+	}
+
 	private Path findMatchingAllowedRoot(Path candidate, String contextKey) {
 		for (Path root : getAllowedRoots(contextKey)) {
 			if (root != null && isPathUnderRoot(candidate, root)) {
@@ -190,11 +237,6 @@ public class PersonaPathValidator {
 		return null;
 	}
 
-	/**
-	 * Checks that {@code path} lies under {@code root}. Only trusted roots are
-	 * resolved via {@link Files}; user paths are compared with {@code normalize()}
-	 * and {@link Path#startsWith(Path)} against normalized and canonical roots.
-	 */
 	private static boolean isPathUnderRoot(Path path, Path root) {
 		Path normalizedPath = path.toAbsolutePath().normalize();
 		Path normalizedRoot = root.toAbsolutePath().normalize();
@@ -208,9 +250,6 @@ public class PersonaPathValidator {
 		return normalizedPath.startsWith(canonicalRoot);
 	}
 
-	/**
-	 * Resolves symlinks/junctions for trusted roots only.
-	 */
 	private static Path toCanonicalTrustedPath(Path trustedRoot) {
 		Path normalizedPath = trustedRoot.toAbsolutePath().normalize();
 		try {
@@ -227,10 +266,6 @@ public class PersonaPathValidator {
 		return normalizedPath;
 	}
 
-	/**
-	 * Reconstructs {@code candidate} as {@code root.resolve(relative)} using only
-	 * validated name components.
-	 */
 	private static Path buildPathUnderRoot(Path root, Path candidate) throws IOException {
 		Path normalizedRoot = root.toAbsolutePath().normalize();
 		Path normalizedCandidate = candidate.toAbsolutePath().normalize();
@@ -270,10 +305,6 @@ public class PersonaPathValidator {
 
 	private List<Path> getAllowedRoots(String contextKey) {
 		List<Path> roots = new ArrayList<>();
-		Path osTemp = getOsTempRoot();
-		if (osTemp != null) {
-			roots.add(osTemp);
-		}
 		Path ctxTemp = getContextTempRoot(contextKey);
 		if (ctxTemp != null) {
 			roots.add(ctxTemp);
@@ -282,6 +313,9 @@ public class PersonaPathValidator {
 			roots.add(Paths.get(personaConfigPath).toAbsolutePath().normalize());
 		}
 		addCommaSeparatedPaths(roots, contextKey, RESIDENTS_PREFIX);
+		addCommaSeparatedPaths(roots, contextKey, PREREG_IDS_PREFIX);
+		addCommaSeparatedPaths(roots, contextKey, PACKETS_PREFIX);
+		addCommaSeparatedPaths(roots, contextKey, DOCS_PREFIX);
 		return roots;
 	}
 
@@ -301,18 +335,6 @@ public class PersonaPathValidator {
 		}
 	}
 
-	private static Path normalizeAbsolute(Path path) {
-		return path.toAbsolutePath().normalize();
-	}
-
-	private static Path getOsTempRoot() {
-		String tmpDir = System.getProperty("java.io.tmpdir");
-		if (tmpDir == null || tmpDir.isBlank()) {
-			return null;
-		}
-		return normalizeAbsolute(Paths.get(tmpDir));
-	}
-
 	private static Path getContextTempRoot(String contextKey) {
 		if (contextKey == null || contextKey.isBlank()) {
 			return null;
@@ -327,6 +349,6 @@ public class PersonaPathValidator {
 		if (mountPath.isBlank() && tempPath.isBlank()) {
 			return null;
 		}
-		return normalizeAbsolute(Paths.get(mountPath + tempPath));
+		return Paths.get(mountPath + tempPath).toAbsolutePath().normalize();
 	}
 }

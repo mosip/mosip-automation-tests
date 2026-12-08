@@ -36,6 +36,9 @@ import io.mosip.testrig.dslrig.dataprovider.util.ServiceException;
 public class ContextUtils {
 
 	private static final Pattern CONTEXT_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9._-]+$");
+	private static final Pattern SENSITIVE_KEY_PATTERN = Pattern.compile(
+			"(?i).*(password|passwd|secret|token|otp|credential|private[._-]?key|api[._-]?key|supervisorp).*");
+	private static final String REDACTED_VALUE = "[REDACTED]";
 	private static final String SERVER_CONTEXT_FILE_PREFIX = "server.context.";
 	private static final String PROPERTIES_SUFFIX = ".properties";
 	private static final String MDS_PROFILE_DIR = "Profile";
@@ -60,6 +63,41 @@ public class ContextUtils {
 		Properties copy = new Properties();
 		copy.putAll(cached);
 		return copy;
+	}
+
+	/**
+	 * Returns a copy of the stored context with credential-like values redacted.
+	 * Use this for any HTTP response that must not leak secrets.
+	 */
+	public Properties loadServerContextForExport(String ctxName) {
+		if (!serverContextExists(ctxName)) {
+			throw new ServiceException(HttpStatus.NOT_FOUND, "SERVER_CONTEXT_NOT_FOUND", null, ctxName);
+		}
+		return redactSensitiveProperties(loadServerContext(ctxName));
+	}
+
+	public boolean serverContextExists(String ctxName) {
+		return resolveServerContextPath(ctxName).toFile().isFile();
+	}
+
+	public static Properties redactSensitiveProperties(Properties source) {
+		Properties redacted = new Properties();
+		if (source == null) {
+			return redacted;
+		}
+		source.forEach((k, v) -> {
+			String key = String.valueOf(k);
+			if (isSensitiveContextKey(key)) {
+				redacted.setProperty(key, REDACTED_VALUE);
+			} else {
+				redacted.setProperty(key, v == null ? "" : String.valueOf(v));
+			}
+		});
+		return redacted;
+	}
+
+	public static boolean isSensitiveContextKey(String key) {
+		return key != null && SENSITIVE_KEY_PATTERN.matcher(key).matches();
 	}
 
 	private Properties loadServerContextFromDisk(String ctxName) {
@@ -113,9 +151,29 @@ public class ContextUtils {
 	    return "true";
 	}
 
+	/**
+	 * Merges the given properties into an existing server context without requiring a full read
+	 * of secrets over HTTP. Missing context returns 404.
+	 */
+	public String mergeServerContext(Properties patch, String ctxName) throws IOException {
+		if (patch == null || patch.isEmpty()) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "MERGE_SERVER_CONTEXT_EMPTY");
+		}
+		if (!serverContextExists(ctxName)) {
+			throw new ServiceException(HttpStatus.NOT_FOUND, "SERVER_CONTEXT_NOT_FOUND", null, ctxName);
+		}
+		Properties merged = loadServerContext(ctxName);
+		patch.forEach((k, v) -> {
+			if (k != null) {
+				merged.setProperty(String.valueOf(k), v == null ? "" : String.valueOf(v));
+			}
+		});
+		return createUpdateServerContext(merged, ctxName);
+	}
+
 	private void validateContextName(String ctxName) {
 	    if (ctxName == null || !CONTEXT_NAME_PATTERN.matcher(ctxName).matches()) {
-	        throw new IllegalArgumentException("Invalid context name");
+	        throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_NAME");
 	    }
 	}
 
@@ -126,7 +184,7 @@ public class ContextUtils {
 	            .resolve(SERVER_CONTEXT_FILE_PREFIX + ctxName + PROPERTIES_SUFFIX)
 	            .normalize();
 	    if (!filePath.startsWith(baseDir)) {
-	        throw new SecurityException("Path traversal attempt detected");
+	        throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_NAME");
 	    }
 	    return filePath;
 	}
@@ -433,6 +491,7 @@ public class ContextUtils {
 
 	private static void createKeyFile(final String fileName, final byte[] key) {
 		logger.info("Creating file : " + fileName);
+		new File(fileName).getParentFile().mkdirs();
 		try (final FileOutputStream os = new FileOutputStream(fileName);) {
 			Throwable t = null;
 			try {

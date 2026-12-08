@@ -78,8 +78,11 @@ public class dslConfigManager extends ConfigManager {
 	}
 
 	public static Properties loadProperties() {
-		Properties p = AdminTestUtil
-				.getproperty(TestRunner.getExternalResourcePath() + "/config/test-orchestrator_mz.properties");
+		String fileName = "/config/test-orchestrator_mz.properties";
+		String extracted = TestRunner.getGlobalResourcePath() + fileName;
+		String besideJar = TestRunner.getExternalResourcePath() + fileName;
+		String path = new java.io.File(extracted).isFile() ? extracted : besideJar;
+		Properties p = AdminTestUtil.getproperty(path);
 		if (p == null) {
 			p = new Properties();
 		}

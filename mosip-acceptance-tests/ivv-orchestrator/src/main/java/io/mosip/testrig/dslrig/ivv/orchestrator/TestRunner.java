@@ -40,6 +40,9 @@ public class TestRunner {
 	private static volatile boolean resourcePathsInitialized;
 
 	public static void main(String[] args) {
+		if (System.getProperty("env.testLevel") == null || System.getProperty("env.testLevel").isBlank()) {
+			System.setProperty("env.testLevel", "regression");
+		}
 		initializeResourcePaths();
 		removeOldMosipTestTestResource();
 		if (checkRunType().equalsIgnoreCase("JAR")) {
@@ -49,7 +52,7 @@ public class TestRunner {
 		copyTestResources();
 		BaseTestCase.environment = System.getProperty("env.user");
 		BaseTestCase.ApplnURI = System.getProperty("env.endpoint");
-		BaseTestCase.testLevel = System.getProperty("env.testLevel");
+		BaseTestCase.testLevel = System.getProperty("env.testLevel", "regression");
 
 
 		String timeStamp = String.valueOf(Calendar.getInstance().getTimeInMillis());
@@ -146,7 +149,7 @@ public class TestRunner {
 		List<String> suitefiles = new ArrayList<String>();
 		String os = System.getProperty("os.name");
 		LOGGER.info(os);
-		if (checkRunType().contains("IDE") || os.toLowerCase().contains("windows") == true) {
+		if (checkRunType().contains("IDE")) {
 			homeDir = new File(TestResources.getResourcePath().replace("/MosipTestResource/MosipTemporaryTestResource", "") + "testngFile");
 			LOGGER.info("IDE Home Dir=" + homeDir);
 		} else {
@@ -435,6 +438,12 @@ public class TestRunner {
 
 	public static String getExternalResourcePath() {
 		ensureResourcePathsInitialized();
+		if ("JAR".equalsIgnoreCase(cachedRunType) && cachedGlobalResourcePath != null) {
+			File extractedConfig = new File(cachedGlobalResourcePath, "config");
+			if (extractedConfig.isDirectory()) {
+				return cachedGlobalResourcePath;
+			}
+		}
 		return cachedExternalResourcePath;
 	}
 

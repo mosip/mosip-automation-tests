@@ -24,6 +24,8 @@ import org.springframework.http.ResponseEntity;
 
 import org.springframework.web.bind.annotation.GetMapping;
 
+import org.springframework.web.bind.annotation.PatchMapping;
+
 import org.springframework.web.bind.annotation.PathVariable;
 
 import org.springframework.web.bind.annotation.PostMapping;
@@ -217,37 +219,48 @@ public class ContextController {
     }
 
 
-    @Operation(summary = "Retrieve the server context")
+	@Operation(summary = "Retrieve the server context",
+			description = "Returns stored context properties with credential-like values redacted "
+					+ "(password, secret, token, otp, etc.). Use PATCH to update individual keys "
+					+ "without reading secrets.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Successfully retrieved the server context (secrets redacted)"),
+			@ApiResponse(responseCode = "404", description = "Server context not found") })
+	@GetMapping(value = "/context/server/{contextKey}")
+	public @ResponseBody Properties getServerContext(@PathVariable("contextKey") String contextKey) {
+		try {
+			return contextUtils.loadServerContextForExport(contextKey);
+		} catch (ServiceException se) {
+			throw se;
+		} catch (Exception ex) {
+			logger.error("getServerContext", ex);
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "GET_SERVER_CONTEXT_FAIL", null, ex);
+		}
+	}
 
-    @ApiResponses(value = {
-
-            @ApiResponse(responseCode = "200", description = "Successfully retrieved the server context") })
-
-    @GetMapping(value = "/context/server/{contextKey}")
-
-    public @ResponseBody Properties getServerContext(@PathVariable("contextKey") String contextKey) {
-
-        Properties bRet = null;
-
-        try {
-
-            bRet = contextUtils.loadServerContext(contextKey);
-
-        }  catch (ServiceException se) {
-
-            throw se; 
-
-        } catch (Exception ex) {
-
-            logger.error("getServerContext", ex);
-
-            throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "GET_SERVER_CONTEXT_FAIL", null, ex);
-
-        }
-
-        return bRet;
-
-    }
+	@Operation(summary = "Merge properties into an existing server context",
+			description = "Applies the request body as a partial update onto the stored context. "
+					+ "Does not require reading the full context first. Prefer this over GET+POST "
+					+ "when setting one-shot packet fields.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Server context merged successfully"),
+			@ApiResponse(responseCode = "404", description = "Server context not found") })
+	@PatchMapping(value = "/context/server/{contextKey}")
+	public ResponseEntity<?> patchServerContext(@RequestBody Properties patchProperties,
+			@PathVariable("contextKey") String contextKey) {
+		try {
+			String result = contextUtils.mergeServerContext(patchProperties, contextKey);
+			return ResponseEntity.ok(Map.of(
+					"success", result,
+					"context", contextKey,
+					"message", "Server context updated"));
+		} catch (ServiceException se) {
+			throw se;
+		} catch (Exception ex) {
+			logger.error("patchServerContext", ex);
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "PATCH_SERVER_CONTEXT_FAIL", null, ex);
+		}
+	}
 
 
     @Operation(summary = "Reset the server context data",

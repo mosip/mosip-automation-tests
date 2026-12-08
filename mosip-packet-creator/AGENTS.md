@@ -89,13 +89,11 @@ for pushes/PRs touching `mosip-packet-creator/**`.
   Fill in the values only in the untracked copy at your deployment
   location (see "Local run" above, step 1: copy `centralized/` out of
   the repo first, then edit the copy).
-- `resource/privatekeys/` under the same `dockersupport` tree already
-  contains a registration-client key file checked into this repo's
-  history. Real private keys are never permitted here — do not add
-  further ones. If the existing key hasn't been confirmed as
-  synthetic/test-only, treat it as compromised: it needs to be
-  rotated/revoked and removed from tracked resources (and ideally git
-  history), not left in place.
+- `resource/privatekeys/` (under `mosip.test.persona.configpath`) is
+  where machine keys are written at runtime; `createKeyFile` creates the
+  folder if missing. Do not commit any key file into the `dockersupport`
+  tree. A previously tracked `qa-upgrade2` key was removed but remains in
+  git history — treat it as compromised unless confirmed test-only.
 
 ## Agent rules
 
