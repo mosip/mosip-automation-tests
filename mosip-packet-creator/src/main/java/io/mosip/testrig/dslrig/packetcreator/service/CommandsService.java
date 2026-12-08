@@ -75,7 +75,7 @@ public class CommandsService {
 	public String checkContext(String contextKey, String module, String eSignetDeployed) throws IOException {
 
 		Properties props = contextUtils.loadServerContext(contextKey);
-		baseUrl = props.getProperty("urlBase");
+		String ctxBaseUrl = props.getProperty("urlBase");
 		String eSignetbaseurl = props.getProperty("eSignetbaseurl");
 
 
@@ -122,7 +122,7 @@ public class CommandsService {
 					if (parts[1].contains("esignet") && !eSignetDeployed.equalsIgnoreCase("true"))
 						bRet1 = RestClient.checkActuatorNoAuth(eSignetbaseurl+"/" + controllerPath.trim(), contextKey);
 					else
-						bRet1 = RestClient.checkActuatorNoAuth(baseUrl + controllerPath.trim(), contextKey);
+						bRet1 = RestClient.checkActuatorNoAuth(ctxBaseUrl + controllerPath.trim(), contextKey);
 					if (bRet1 == false) {
 						failedAPIs.add(line);
 					}
@@ -143,7 +143,7 @@ public class CommandsService {
             throw new ServiceException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
                     "CHECK_CONTEXT_FAIL",
-                    baseUrl,
+                    ctxBaseUrl,
                     ex,
                     ex.getMessage()
             );

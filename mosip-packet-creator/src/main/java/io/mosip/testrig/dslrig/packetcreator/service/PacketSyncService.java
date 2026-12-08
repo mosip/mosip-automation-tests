@@ -531,7 +531,9 @@ public class PacketSyncService {
 
 		RidSyncRequestData ridSyncRequestData = prepareRidSyncRequest(containerFile, name, supervisorStatus,
 				supervisorComment, proc, contextKey, additionalInfoReqId);
-		JSONArray response = apiRequestUtil.syncRid(baseUrl, baseUrl + syncapi, ridSyncRequestData.getRequestBody(),
+		String ctxBaseUrl = contextProperty(contextKey, "mosip.test.baseurl", baseUrl);
+		String ctxSyncApi = contextProperty(contextKey, "mosip.test.packet.syncapi", syncapi);
+		JSONArray response = apiRequestUtil.syncRid(ctxBaseUrl, ctxBaseUrl + ctxSyncApi, ridSyncRequestData.getRequestBody(),
 				APIRequestUtil.getUTCDateTime(ridSyncRequestData.getTimestamp()), contextKey);
 
 		return response.toString();
@@ -561,19 +563,20 @@ public class PacketSyncService {
 
 	}
 
+	private String contextProperty(String contextKey, String key, String fallback) {
+		if (contextKey == null || contextKey.isEmpty())
+			return fallback;
+		String value = contextUtils.loadServerContext(contextKey).getProperty(key);
+		return value != null ? value : fallback;
+	}
+
 	private RidSyncRequestData prepareRidSyncRequest(String containerFile, String name, String supervisorStatus,
 			String supervisorComment, String proc, String contextKey, String additionalInfoReqId)
 			throws Exception, Exception {
 		String centerId = VariableManager.getVariableValue(contextKey, "mosip.test.regclient.centerid").toString();
 		String machineId = VariableManager.getVariableValue(contextKey, "machineid").toString();
-		if (contextKey != null && !contextKey.equals("")) {
-			Properties props = contextUtils.loadServerContext(contextKey);
-			String pv;
-			if ((pv = props.getProperty("mosip.test.packet.syncapi")) != null) syncapi = pv;
-			if ((pv = props.getProperty("mosip.test.primary.langcode")) != null) primaryLangCode = pv;
-			if ((pv = props.getProperty("mosip.test.baseurl")) != null) baseUrl = pv;
-			if ((pv = props.getProperty("mosip.version")) != null) mosipVersion = pv;
-		}
+		String langCode = contextProperty(contextKey, "mosip.test.primary.langcode", primaryLangCode);
+		String version = contextProperty(contextKey, "mosip.version", mosipVersion);
 		Path container = Path.of(containerFile);
 		String rid = null;
 		if (container.getName(container.getNameCount() - 1).toString().contains("-")) {
@@ -587,7 +590,7 @@ public class PacketSyncService {
 		}
 		JSONObject jsonObject = new JSONObject();
 		jsonObject.put(REGISTRATIONID, rid);
-		jsonObject.put("langCode", primaryLangCode);
+		jsonObject.put("langCode", langCode);
 		jsonObject.put("name", name);
 		jsonObject.put("email", "");
 		jsonObject.put("phone", "");
@@ -610,7 +613,7 @@ public class PacketSyncService {
 		jsonObject.put("supervisorStatus", supervisorStatus);
 		jsonObject.put("supervisorComment", supervisorComment);
 
-		if (mosipVersion != null && !mosipVersion.isEmpty() && mosipVersion.equals("1.2")) {
+		if ("1.2".equals(version)) {
 			String id = StringUtils.isNotBlank(additionalInfoReqId) ? additionalInfoReqId : rid;
 			String packetId = (container.getName(container.getNameCount() - 1).toString()).replace(".zip", "");
 
@@ -639,12 +642,8 @@ public class PacketSyncService {
 
 	public String uploadPacket(String path, String contextKey) throws Exception {
 
-		if (contextKey != null && !contextKey.equals("")) {
-			Properties props = contextUtils.loadServerContext(contextKey);
-			String pv;
-			if ((pv = props.getProperty("mosip.test.packet.uploadapi")) != null) uploadapi = pv;
-			if ((pv = props.getProperty("mosip.test.baseurl")) != null) baseUrl = pv;
-		}
+		String ctxBaseUrl = contextProperty(contextKey, "mosip.test.baseurl", baseUrl);
+		String ctxUploadApi = contextProperty(contextKey, "mosip.test.packet.uploadapi", uploadapi);
 
 
 		VariableManager.setVariableValue(contextKey, "SUPERVISOR_APPROVAL_STATUS", "APPROVED");
@@ -655,8 +654,8 @@ public class PacketSyncService {
 		VariableManager.setVariableValue(contextKey, "META_INFO-CAPTURED_REGISTERED_DEVICES-Face",
 				"MOSIP-FACE01-2345678901");
 
-		RestClient.logInfo(contextKey, baseUrl + uploadapi + ",path=" + path);
-		JSONObject response = apiRequestUtil.uploadFile(baseUrl, baseUrl + uploadapi, path, contextKey);
+		RestClient.logInfo(contextKey, ctxBaseUrl + ctxUploadApi + ",path=" + path);
+		JSONObject response = apiRequestUtil.uploadFile(ctxBaseUrl, ctxBaseUrl + ctxUploadApi, path, contextKey);
 		if (VariableManager.getVariableValue(contextKey, "mosip.test.temp") != null
 				&& VariableManager.getVariableValue(contextKey, "mountPath") != null) {
 
@@ -993,8 +992,8 @@ public class PacketSyncService {
 			if (props.containsKey("mosip.test.regclient.officerBiometricFileName")) {
 				queryparam.put("type", "bio");
 				String uin = props.getProperty("validUIN");
-				baseUrl = props.getProperty("urlBase");
-				preregResponse = apiRequestUtil.getJsonObject(baseUrl, baseUrl + idvid + uin, queryparam,
+				String urlBase = props.getProperty("urlBase");
+				preregResponse = apiRequestUtil.getJsonObject(urlBase, urlBase + idvid + uin, queryparam,
 						new JSONObject(), contextKey);
 			}
 			for (String path : personaFilePaths) {
@@ -1055,8 +1054,8 @@ public class PacketSyncService {
 		VariableManager.setVariableValue(contextKey, "process", process).toString();
 		VariableManager.setVariableValue(contextKey, "source", source).toString();
 		VariableManager.setVariableValue(contextKey, "personaFilePath", personaFilePaths.get(0)).toString();
-		baseUrl = VariableManager.getVariableValue(contextKey, "urlBase").toString();
-		String url = baseUrl + "commons/v1/packetmanager/createPacket";
+		String url = VariableManager.getVariableValue(contextKey, "urlBase").toString()
+				+ "commons/v1/packetmanager/createPacket";
 		JSONObject response;
 		PacketTemplateProvider packetTemplateProvider = new PacketTemplateProvider();
 		JSONObject requestNode = new JSONObject();
@@ -1858,7 +1857,8 @@ public class PacketSyncService {
 
 	public String reprocessPacket(String rid, String workflowInstanceId, String regType, String contextKey)
 			throws Exception {
-		String url = baseUrl + "registrationprocessor/v1/securezone/notification";
+		String url = contextProperty(contextKey, "mosip.test.baseurl", baseUrl)
+				+ "registrationprocessor/v1/securezone/notification";
 		if (regType == null || regType.isBlank()) {
 			throw new IllegalArgumentException("reg_type is required for securezone reprocess of rid=" + rid);
 		}
@@ -1886,7 +1886,8 @@ public class PacketSyncService {
 
 	public String syncAndUpload(String rid, String contextKey)
 			throws Exception {
-		String url = baseUrl + "registrationprocessor/v1/workflowmanager/workflowinstance";
+		String url = contextProperty(contextKey, "mosip.test.baseurl", baseUrl)
+				+ "registrationprocessor/v1/workflowmanager/workflowinstance";
 		ResidentModel resident = ResidentModel
 				.readPersona(VariableManager.getVariableValue(contextKey, "personaFilePath").toString());
 

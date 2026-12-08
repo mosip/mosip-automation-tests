@@ -10,7 +10,6 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -50,21 +49,6 @@ public class APIRequestUtil {
 	private static final String DATEFORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
 
-    @Value("${mosip.test.regclient.userid}")
-    private String operatorId;
-
-    @Value("${mosip.test.regclient.password}")
-    private String password;
-
-    @Value("${mosip.test.regclient.clientid}")
-    private String clientId;
-
-    @Value("${mosip.test.regclient.appId}")
-    private String appId;
-
-    @Value("${mosip.test.regclient.secretkey}")
-    private String secretKey;
-
     @Value("${mosip.test.authmanager.url}")
     private String authManagerURL;
 
@@ -83,9 +67,6 @@ public class APIRequestUtil {
     private static final ObjectMapper TRACE_OBJECT_MAPPER = new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT)
             .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
-
-    @Value("${mosip.test.baseurl}")
-    private String baseUrl;
 
     @Value("${mosip.test.post2slack}")
     private boolean bSlackit;
@@ -135,16 +116,11 @@ public class APIRequestUtil {
         return false;
     }
 
-	void loadContext(String context) {
-		Properties props = contextUtils.loadServerContext(context);
-		String pv;
-		if ((pv = props.getProperty("mosip.test.regclient.userid")) != null) operatorId = pv;
-		if ((pv = props.getProperty("mosip.test.regclient.password")) != null) password = pv;
-		if ((pv = props.getProperty("mosip.test.authmanager.url")) != null) authManagerURL = pv;
-		if ((pv = props.getProperty("mosip.test.regclient.clientid")) != null) clientId = pv;
-		if ((pv = props.getProperty("mosip.test.regclient.appId")) != null) appId = pv;
-		if ((pv = props.getProperty("mosip.test.regclient.secretkey")) != null) secretKey = pv;
-		if ((pv = props.getProperty("mosip.test.baseurl")) != null) baseUrl = pv;
+	private String resolveAuthManagerUrl(String contextKey) {
+		if (contextKey == null || contextKey.isEmpty())
+			return authManagerURL;
+		String pv = contextUtils.loadServerContext(contextKey).getProperty("mosip.test.authmanager.url");
+		return pv != null ? pv : authManagerURL;
 	}
 
     /**
@@ -316,10 +292,9 @@ public class APIRequestUtil {
         }
     }
     public JSONObject get(String baseUrl,String url, JSONObject requestParams, JSONObject pathParam,String contextKey) throws Exception {
-    	this.baseUrl = baseUrl;
     	logger.info(url);
     	if (!isValidToken(contextKey)){
-            initToken(contextKey);
+            initToken(baseUrl, contextKey);
         }
     	boolean bDone = false;
     	int nLoop  = 0;
@@ -333,7 +308,7 @@ public class APIRequestUtil {
     			if(nLoop >= 1)
     				bDone = true;
     			else {
-    				initToken(contextKey);
+    				initToken(baseUrl, contextKey);
     				nLoop++;
     			}
     		}
@@ -353,10 +328,9 @@ public class APIRequestUtil {
         return new JSONObject(response.getBody().asString()).getJSONObject(dataKey);
     }
     public JSONObject getJsonObject(String baseUrl,String url, JSONObject requestParams, JSONObject pathParam,String contextKey) throws Exception {
-    	this.baseUrl = baseUrl;
     	logger.info(url);
     	if (!isValidToken(contextKey)){
-            initToken(contextKey);
+            initToken(baseUrl, contextKey);
         }
     	boolean bDone = false;
     	int nLoop  = 0;
@@ -370,7 +344,7 @@ public class APIRequestUtil {
     			if(nLoop >= 1)
     				bDone = true;
     			else {
-    				initToken(contextKey);
+    				initToken(baseUrl, contextKey);
     				nLoop++;
     			}
     		}
@@ -390,11 +364,10 @@ public class APIRequestUtil {
         return new JSONObject(response.getBody().asString());
     }
     public JSONObject getPreReg(String baseUrl,String url, JSONObject requestParams, JSONObject pathParam,String contextKey) throws Exception {
-    	this.baseUrl = baseUrl;
     	if (!isValidToken(contextKey)){
 
 
-        		initToken_prereg(contextKey);
+        		initToken_prereg(baseUrl, contextKey);
 
         }
 
@@ -411,7 +384,7 @@ public class APIRequestUtil {
     				bDone = true;
     			else {
 
-    				initToken_prereg(contextKey);
+    				initToken_prereg(baseUrl, contextKey);
     				nLoop++;
     			}
     		}
@@ -433,10 +406,8 @@ public class APIRequestUtil {
 
 
     public JSONObject post(String baseUrl,String url, JSONObject jsonRequest,String contextKey) throws Exception {
-    	this.baseUrl = baseUrl;
-
     	if (!isValidToken(contextKey)){
-            initToken(contextKey);
+            initToken(baseUrl, contextKey);
         }
 
     	boolean bDone = false;
@@ -450,7 +421,7 @@ public class APIRequestUtil {
     			if(nLoop >= 1)
     				bDone = true;
     			else {
-    				initToken(contextKey);
+    				initToken(baseUrl, contextKey);
     				nLoop++;
     			}
     		}
@@ -468,13 +439,11 @@ public class APIRequestUtil {
 
 
     public JSONArray syncRid(String baseUrl,String url, String requestBody, String timestamp,String contextKey) throws Exception {
-    	this.baseUrl = baseUrl;
 		String centerId= VariableManager.getVariableValue(contextKey, "mosip.test.regclient.centerid").toString();
 		String machineId=VariableManager.getVariableValue(contextKey, "machineid").toString();
-    	loadContext(contextKey);
     	 AuthTokenStore.remove(contextKey, AuthTokenStore.ROLE_SYSTEM);
     	if (!isValidToken(contextKey)){
-            initToken(contextKey);
+            initToken(baseUrl, contextKey);
         }
 
     	boolean bDone = false;
@@ -497,7 +466,7 @@ public class APIRequestUtil {
     				if (authRetry >= 1) {
     					bDone = true;
     				} else {
-    					initToken(contextKey);
+    					initToken(baseUrl, contextKey);
     					authRetry++;
     				}
     			} else {
@@ -532,15 +501,12 @@ public class APIRequestUtil {
     }
 
     public JSONObject uploadFile(String baseUrl,String url, String filePath, String contextKey) throws Exception {
-    	this.baseUrl = baseUrl;
 
-
-    	loadContext(contextKey);
     	AuthTokenStore.remove(contextKey, AuthTokenStore.ROLE_SYSTEM);
 
 
     	if (!isValidToken(contextKey)){
-            initToken(contextKey);
+            initToken(baseUrl, contextKey);
         }
     	File f = new File(filePath);
 
@@ -610,7 +576,8 @@ public class APIRequestUtil {
     }
 
 
-    public boolean initToken_prereg(String contextKey){
+    public boolean initToken_prereg(String baseUrl, String contextKey){
+        String authManagerUrl = resolveAuthManagerUrl(contextKey);
         try {	
 
 
@@ -633,8 +600,8 @@ public class APIRequestUtil {
 			requestBody.put("request", nestedRequest);
 
 
-            Response response = given().contentType("application/json").body(requestBody.toString()).post(baseUrl + authManagerURL);
-            addServerApiTrace(contextKey, "POST", baseUrl + authManagerURL, requestBody, null, response);
+            Response response = given().contentType("application/json").body(requestBody.toString()).post(baseUrl + authManagerUrl);
+            addServerApiTrace(contextKey, "POST", baseUrl + authManagerUrl, requestBody, null, response);
 
 			if(RestClient.isDebugEnabled(contextKey))
             logger.info("Authtoken generation request response: {}", response.asString());
@@ -645,7 +612,7 @@ public class APIRequestUtil {
             if (response.getStatusCode() != 200 ||  response.toString().contains("errorCode")) {
             	if(bSlackit)
             		SlackIt.postMessage(null,
-            				baseUrl + authManagerURL + " Failed to authenticate, Is " + baseUrl + " down ?");
+            				baseUrl + authManagerUrl + " Failed to authenticate, Is " + baseUrl + " down ?");
 
             	return false;
             }
@@ -661,27 +628,16 @@ public class APIRequestUtil {
             logger.error("",ex);
             if(bSlackit)
         		SlackIt.postMessage(null,
-        				baseUrl + authManagerURL + " Failed to authenticate, Is " + baseUrl + " down ?");
+        				baseUrl + authManagerUrl + " Failed to authenticate, Is " + baseUrl + " down ?");
 
             return false;
 		}
     }
 
 
-    public boolean initToken(String contextKey){
+    public boolean initToken(String baseUrl, String contextKey){
+        String authManagerUrl = resolveAuthManagerUrl(contextKey);
         try {	
-
-
-        	if(VariableManager.isInit()) {
-	        	Object o =VariableManager.getVariableValue(contextKey,"operatorId");
-	        	if(o != null)
-	        		operatorId = o.toString();
-
-	        	o =VariableManager.getVariableValue(contextKey,"password");
-
-	        	if(o != null)
-	        		password = o.toString();
-	        }
 
 			JSONObject requestBody = new JSONObject();
 			JSONObject nestedRequest = buildInternalUseridPwdRequest(contextKey);
@@ -702,8 +658,8 @@ public class APIRequestUtil {
 			requestBody.put("request", nestedRequest);
 
 
-            Response response = given().contentType("application/json").body(requestBody.toString()).post(baseUrl + authManagerURL);
-            addServerApiTrace(contextKey, "POST", baseUrl + authManagerURL, requestBody, null, response);
+            Response response = given().contentType("application/json").body(requestBody.toString()).post(baseUrl + authManagerUrl);
+            addServerApiTrace(contextKey, "POST", baseUrl + authManagerUrl, requestBody, null, response);
             if(RestClient.isDebugEnabled(contextKey))
             logger.info("Authtoken generation request response: {}", response.asString());
 			if(response.getStatusCode() == 401) {
@@ -713,7 +669,7 @@ public class APIRequestUtil {
             if (response.getStatusCode() != 200 ||  response.toString().contains("errorCode")) {
             	if(bSlackit)
             		SlackIt.postMessage(null,
-            				baseUrl + authManagerURL + " Failed to authenticate, Is " + baseUrl + " down ?");
+            				baseUrl + authManagerUrl + " Failed to authenticate, Is " + baseUrl + " down ?");
 
             	return false;
             }
@@ -729,7 +685,7 @@ public class APIRequestUtil {
             logger.error("",ex);
             if(bSlackit)
         		SlackIt.postMessage(null,
-        				baseUrl + authManagerURL + " Failed to authenticate, Is " + baseUrl + " down ?");
+        				baseUrl + authManagerUrl + " Failed to authenticate, Is " + baseUrl + " down ?");
 
             return false;
 		}
