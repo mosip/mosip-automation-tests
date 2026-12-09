@@ -64,6 +64,11 @@ library consumed by `mosip-packet-creator`, which supplies configuration
 `DBDataSource.java`) at the caller's runtime, documented in
 `../mosip-packet-creator/AGENTS.md`.
 
+`SlackIt` (used when `post2slack=true`) reads its bot token from the
+`slack.bot.token` system property or the `SLACK_BOT_TOKEN` environment
+variable; if neither is set it logs a warning and skips posting. Never
+hardcode the token in source.
+
 ## Agent rules
 
 ### Do

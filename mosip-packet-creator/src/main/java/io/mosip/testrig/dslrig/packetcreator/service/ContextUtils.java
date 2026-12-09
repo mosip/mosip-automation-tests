@@ -433,6 +433,7 @@ public class ContextUtils {
 
 	private static void createKeyFile(final String fileName, final byte[] key) {
 		logger.info("Creating file : " + fileName);
+		new File(fileName).getParentFile().mkdirs();
 		try (final FileOutputStream os = new FileOutputStream(fileName);) {
 			Throwable t = null;
 			try {

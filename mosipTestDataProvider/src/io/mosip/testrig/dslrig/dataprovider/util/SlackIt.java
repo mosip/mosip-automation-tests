@@ -17,19 +17,22 @@ public class SlackIt {
 
 	static String defaultChannel = "﻿#automation-integration";
 
-	static String gentk() {
-		String t1= "xoxb-831351446070";
-		String t2= "-1751917508130";
-		String t3 = "-GAoYKhLe6F0xW74n13XAtzml";
-
-
-		return t1+t2+t3;
+	static String getToken() {
+		String token = System.getProperty("slack.bot.token");
+		if (token == null || token.isBlank())
+			token = System.getenv("SLACK_BOT_TOKEN");
+		return token;
 	}
 	public static Boolean postMessage(String channelName, String message) {
 
+		String token = getToken();
+		if (token == null || token.isBlank()) {
+			logger.warn("Slack token not configured (slack.bot.token / SLACK_BOT_TOKEN); skipping Slack message");
+			return false;
+		}
 		if(channelName == null)
 			channelName = defaultChannel;
-		MethodsClient methods = slack.methods(gentk());
+		MethodsClient methods = slack.methods(token);
 
 	    ChatPostMessageRequest request = ChatPostMessageRequest.builder()
 	   .channel(channelName) 

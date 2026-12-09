@@ -367,6 +367,7 @@ public class CommandsService {
 
 	private static void createKeyFile(final String fileName, final byte[] key) {
 		logger.info("Creating file : " + fileName);
+		new File(fileName).getParentFile().mkdirs();
 		try {
 			Throwable t = null;
 			try {
