@@ -37,7 +37,6 @@ import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.http.Cookie;
-import io.restassured.http.Header;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
@@ -178,8 +177,8 @@ public class RestClient {
 				Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 				if (isDebugEnabled(contextKey)) {
-					response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
-							.get(url, mapPathParam).then().log().all().extract().response();
+					response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
+							.get(url, mapPathParam).then().log().status().extract().response();
 				} else {
 					response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam).get(url,
 							mapPathParam);
@@ -196,7 +195,7 @@ public class RestClient {
 			}
 
 			if (isDebugEnabled(contextKey) && response != null) {
-				logInfo(contextKey, response.getBody().asString());
+				logInfo(contextKey, "status=" + response.getStatusCode());
 
 			}
 			if (response != null) {
@@ -226,7 +225,7 @@ public class RestClient {
 
 	public static void logInfo(String contextKey, String message) {
 		if (isDebugEnabled(contextKey))
-			logger.info(message);
+			logger.debug(message);
 	}
 
 
@@ -251,8 +250,8 @@ public class RestClient {
 				Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 				if (isDebugEnabled(contextKey)) {
-					response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
-							.get(url, mapPathParam).then().log().all().extract().response();
+					response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
+							.get(url, mapPathParam).then().log().status().extract().response();
 				} else {
 					response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam).get(url,
 							mapPathParam);
@@ -271,7 +270,7 @@ public class RestClient {
 
 			if (response != null) {
 				if (isDebugEnabled(contextKey)) {
-					logInfo(contextKey, response.getBody().asString());
+					logInfo(contextKey, "status=" + response.getStatusCode());
 				}
 				checkErrorResponse(response.getBody().asString(), url);
 			}
@@ -317,8 +316,8 @@ public class RestClient {
 				Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 				if (isDebugEnabled(contextKey)) {
-					response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
-							.get(url, mapPathParam).then().log().all().extract().response();
+					response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
+							.get(url, mapPathParam).then().log().status().extract().response();
 				} else {
 					response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam).get(url,
 							mapPathParam);
@@ -337,7 +336,7 @@ public class RestClient {
 			}
 
 			if (isDebugEnabled(contextKey) && response != null) {
-				logInfo(contextKey, response.getBody().asString());
+				logInfo(contextKey, "status=" + response.getStatusCode());
 			}
 			if (response == null) {
 				throw new ServiceException(HttpStatus.BAD_GATEWAY, "REST_NO_RESPONSE", url);
@@ -385,7 +384,7 @@ public class RestClient {
 			if (accept != null) {
 				spec = spec.accept(accept);
 			}
-			response = spec.log().all().when().get(url);
+			response = spec.log().method().log().uri().when().get(url);
 
 			if (response == null) {
 				throw new ServiceException(HttpStatus.BAD_GATEWAY, "REST_NO_RESPONSE", url);
@@ -406,7 +405,7 @@ public class RestClient {
 			response = requestSpec(null)
 					.relaxedHTTPSValidation()
 					.accept(ContentType.JSON)
-					.log().all()
+					.log().method().log().uri()
 					.when()
 					.delete(url);
 
@@ -434,14 +433,14 @@ public class RestClient {
 			Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 			if (isDebugEnabled(contextKey)) {
-				response = requestSpec(contextKey).log().all().contentType(ContentType.JSON).queryParams(mapParam)
-						.get(url, mapPathParam).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().contentType(ContentType.JSON).queryParams(mapParam)
+						.get(url, mapPathParam).then().log().status().extract().response();
 			} else {
 				response = requestSpec(contextKey).contentType(ContentType.JSON).queryParams(mapParam).get(url, mapPathParam);
 			}
 
 			if (isDebugEnabled(contextKey) && response != null) {
-				logInfo(contextKey, response.getBody().asString());
+				logInfo(contextKey, "status=" + response.getStatusCode());
 			}
 			if (response == null) {
 				throw new ServiceException(HttpStatus.BAD_GATEWAY, "REST_NO_RESPONSE", url);
@@ -500,8 +499,8 @@ public class RestClient {
 			Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 			if (isDebugEnabled(contextKey)) {
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
-						.get(url, mapPathParam).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
+						.get(url, mapPathParam).then().log().status().extract().response();
 			} else {
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam).get(url,
 						mapPathParam);
@@ -519,7 +518,7 @@ public class RestClient {
 		}
 
 		if (isDebugEnabled(contextKey) && response != null) {
-			logInfo(contextKey, response.getBody().asString());
+			logInfo(contextKey, "status=" + response.getStatusCode());
 
 		}
 		if (response == null) {
@@ -557,14 +556,14 @@ public class RestClient {
 		Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 		if (isDebugEnabled(contextKey)) {
-			response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
-					.get(url, mapPathParam).then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
+					.get(url, mapPathParam).then().log().status().extract().response();
 		} else {
 			response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam).get(url, mapPathParam);
 		}
 
 		if (isDebugEnabled(contextKey) && response != null) {
-			logInfo(contextKey, response.getBody().asString());
+			logInfo(contextKey, "status=" + response.getStatusCode());
 		}
 
 		if (response != null) {
@@ -598,16 +597,16 @@ public class RestClient {
 
 		if (requestData != null) {
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).multiPart("file", new File(filePath))
-						.param("Document request", requestData.toString()).post(url).then().log().all().extract()
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).multiPart("file", new File(filePath))
+						.param("Document request", requestData.toString()).post(url).then().log().status().extract()
 						.response();
 			else
 				response = requestSpec(contextKey).cookie(kukki).multiPart("file", new File(filePath))
 						.param("Document request", requestData.toString()).post(url);
 		} else {
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).multiPart("file", new File(filePath)).post(url).then()
-						.log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).multiPart("file", new File(filePath)).post(url).then()
+						.log().status().extract().response();
 			else
 				response = requestSpec(contextKey).cookie(kukki).multiPart("file", new File(filePath)).post(url);
 		}
@@ -641,7 +640,7 @@ public class RestClient {
 		Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 
 		if (isDebugEnabled(contextKey))
-			spec = requestSpec(contextKey).log().all().cookie(kukki);
+			spec = requestSpec(contextKey).log().method().log().uri().cookie(kukki);
 		else
 			spec = requestSpec(contextKey).cookie(kukki);
 		for (String fName : filePaths)
@@ -656,7 +655,7 @@ public class RestClient {
 		}
 
 		if (isDebugEnabled(contextKey))
-			response = spec.post(url).then().log().all().extract().response();
+			response = spec.post(url).then().log().status().extract().response();
 		else
 			response = spec.post(url);
 		if (response == null) {
@@ -693,11 +692,11 @@ public class RestClient {
 		String token = AuthTokenStore.get(contextKey, role);
 
 		Response response = null;
-		logInfo(contextKey, "Request: " + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		try {
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().contentType(ContentType.JSON).body(jsonRequest.toString()).post(url)
-						.then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().contentType(ContentType.JSON).body(jsonRequest.toString()).post(url)
+						.then().log().status().extract().response();
 			else
 				response = requestSpec(contextKey).contentType(ContentType.JSON).body(jsonRequest.toString()).post(url);
 		} catch (ServiceException se) {
@@ -707,14 +706,11 @@ public class RestClient {
 			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "REST_CALL_FAIL", url, e, e.getMessage());
 		}
 		if (response != null) {
-			logInfo(contextKey, "Response: " + response.getBody().asString());
+			logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 		} else {
 			logInfo(contextKey, "Response: null");
 		}
 
-		for (Header h : response.getHeaders()) {
-			logInfo(contextKey, h.getName() + "=" + h.getValue());
-		}
 		String cookie = response.getHeader(SET_COOKIE);
 		if (cookie != null) {
 
@@ -746,18 +742,18 @@ public class RestClient {
 		String token = AuthTokenStore.get(contextKey, role);
 
 		Response response = null;
-		logInfo(contextKey, "Request: " + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		try {
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-						.post(url).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+						.post(url).then().log().status().extract().response();
 			else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).post(url);
 
 			if (isDebugEnabled(contextKey)) {
 				if (response != null) {
-					logInfo(contextKey, "Response: " + response.getBody().asString());
+					logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 				} else {
 					logInfo(contextKey, "Response: null");
 				}
@@ -765,16 +761,12 @@ public class RestClient {
 			if (response == null) {
 				throw new ServiceException(HttpStatus.BAD_GATEWAY, "REST_NO_RESPONSE", url);
 			}
-			for (Header h : response.getHeaders()) {
-				logInfo(contextKey, h.getName() + "=" + h.getValue());
-			}
 			String cookie = response.getHeader(SET_COOKIE);
 			String refreshed = tokenFromSetCookie(cookie);
 			if (refreshed != null) {
 				token = refreshed;
 				AuthTokenStore.put(contextKey, role, token);
 			}
-			logInfo(contextKey, token);
 			checkErrorResponse(response.getBody().asString(), url);
 		} catch (ServiceException se) {
 			throw se;
@@ -804,12 +796,12 @@ public class RestClient {
 		String token = AuthTokenStore.get(contextKey, role);
 
 		Response response = null;
-		logInfo(contextKey, "Request:" + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-					.put(url).then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+					.put(url).then().log().status().extract().response();
 		else
 			response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).put(url);
 
@@ -818,8 +810,7 @@ public class RestClient {
 			token = tokenFromSetCookie(cookie);
 			AuthTokenStore.put(contextKey, role, token);
 		}
-		logInfo(contextKey, token);
-		logInfo(contextKey, "Response:" + response.getBody().asString());
+		logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 		checkErrorResponse(response.getBody().asString(), url);
 
 		return new JSONObject(response.getBody().asString());
@@ -835,12 +826,12 @@ public class RestClient {
 
 		Response response = null;
 
-		logInfo(contextKey, "Request:" + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-					.delete(url).then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+					.delete(url).then().log().status().extract().response();
 		else
 			response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).delete(url);
 
@@ -849,8 +840,7 @@ public class RestClient {
 			token = tokenFromSetCookie(cookie);
 			AuthTokenStore.put(contextKey, role, token);
 		}
-		logInfo(contextKey, token);
-		logInfo(contextKey, "Response:" + response.getBody().asString());
+		logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 		checkErrorResponse(response.getBody().asString(), url);
 
 		return new JSONObject(response.getBody().asString()).getJSONObject(dataKey);
@@ -866,11 +856,11 @@ public class RestClient {
 
 		Response response = null;
 
-		logInfo(contextKey, "Request:" + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-					.delete(url).then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+					.delete(url).then().log().status().extract().response();
 		else
 			response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).delete(url);
 		String cookie = response.getHeader(SET_COOKIE);
@@ -878,8 +868,7 @@ public class RestClient {
 			token = tokenFromSetCookie(cookie);
 			AuthTokenStore.put(contextKey, role, token);
 		}
-		logInfo(contextKey, token);
-		logInfo(contextKey, "Response:" + response.getBody().asString());
+		logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 		checkErrorResponse(response.getBody().asString(), url);
 		return new JSONObject(response.getBody().asString());
 	}
@@ -894,11 +883,11 @@ public class RestClient {
 
 		Response response = null;
 
-		logInfo(contextKey, "Request:" + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-					.delete(url).then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+					.delete(url).then().log().status().extract().response();
 		else
 			response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).delete(url);
 		String cookie = response.getHeader(SET_COOKIE);
@@ -906,8 +895,7 @@ public class RestClient {
 			token = tokenFromSetCookie(cookie);
 			AuthTokenStore.put(contextKey, role, token);
 		}
-		logInfo(contextKey, token);
-		logInfo(contextKey, "Response:" + response.getBody().asString());
+		logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 		checkErrorResponse(response.getBody().asString(), url);
 		return response.getBody().asString();
 	}
@@ -923,12 +911,12 @@ public class RestClient {
 
 		Response response = null;
 
-		logInfo(contextKey, "Request:" + jsonRequest.toString());
+		logInfo(contextKey, "Request " + url);
 		Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(jsonRequest.toMap())
-					.delete(url).then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(jsonRequest.toMap())
+					.delete(url).then().log().status().extract().response();
 		else
 			response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(jsonRequest.toMap()).delete(url);
 
@@ -937,8 +925,7 @@ public class RestClient {
 			token = tokenFromSetCookie(cookie);
 			AuthTokenStore.put(contextKey, role, token);
 		}
-		logInfo(contextKey, token);
-		logInfo(contextKey, "Response:" + response.getBody().asString());
+		logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 		checkErrorResponse(response.getBody().asString(), url);
 
 		return new JSONObject(response.getBody().asString()).getJSONObject(dataKey);
@@ -951,8 +938,8 @@ public class RestClient {
 	public static Response post(String url, String requestBody, String contextKey) throws Exception {
 		Response response = null;
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().baseUri(url).contentType(ContentType.JSON).and()
-					.body(requestBody).when().post().then().log().all().extract().response();
+			response = requestSpec(contextKey).log().method().log().uri().baseUri(url).contentType(ContentType.JSON).and()
+					.body(requestBody).when().post().then().log().status().extract().response();
 		else
 			response = requestSpec(contextKey).baseUri(url).contentType(ContentType.JSON).and().body(requestBody).when()
 					.post().then().extract().response();
@@ -983,10 +970,10 @@ public class RestClient {
 			String token = AuthTokenStore.get(contextKey, role);
 
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
-			logInfo(contextKey, "Request:" + jsonRequest.toString());
+			logInfo(contextKey, "Request " + url);
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-						.post(url).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+						.post(url).then().log().status().extract().response();
 			else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).post(url);
 			if (response.getStatusCode() == 401 || response.getStatusCode() == 500) {
@@ -1015,7 +1002,7 @@ public class RestClient {
 			AuthTokenStore.put(contextKey, role, token);
 		}
 		if (response.getBody().asString().startsWith("{")) {
-			logInfo(contextKey, "Response:" + response.getBody().asString());
+			logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 			checkErrorResponse(response.getBody().asString(), url);
 
 			return new JSONObject(response.getBody().asString()).getJSONObject(dataKey);
@@ -1048,10 +1035,10 @@ public class RestClient {
 			String token = AuthTokenStore.get(contextKey, role);
 
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
-			logInfo(contextKey, "Request:" + jsonRequest.toString());
+			logInfo(contextKey, "Request " + url);
 			if (isDebugEnabled(contextKey)) {
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-						.put(url).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+						.put(url).then().log().status().extract().response();
 			} else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).put(url);
 			if (response.getStatusCode() == 401 || response.getStatusCode() == 500) {
@@ -1075,7 +1062,7 @@ public class RestClient {
 		}
 
 		if (response.getBody().asString().startsWith("{")) {
-			logInfo(contextKey, "Response: " + response.getBody().asString());
+			logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 			checkErrorResponse(response.getBody().asString(), url);
 			JSONObject jsonBody = new JSONObject(response.getBody().asString());
 
@@ -1131,10 +1118,10 @@ public class RestClient {
 			String token = AuthTokenStore.get(contextKey, role);
 
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
-			logInfo(contextKey, "Request:" + jsonRequest.toString());
+			logInfo(contextKey, "Request " + url);
 			if (isDebugEnabled(contextKey)) {
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-						.put(url).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+						.put(url).then().log().status().extract().response();
 			} else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).put(url);
 			if (response.getStatusCode() == 401 || response.getStatusCode() == 500) {
@@ -1157,7 +1144,7 @@ public class RestClient {
 
 		}
 		if (response.getBody().asString().startsWith("{")) {
-			logInfo(contextKey, "Response:" + response.getBody().asString());
+			logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 			checkErrorResponse(response.getBody().asString(), url);
 			return new JSONObject(response.getBody().asString()).getJSONObject(dataKey);
 		} else {
@@ -1178,10 +1165,10 @@ public class RestClient {
 			String token = AuthTokenStore.get(contextKey, role);
 
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
-			logInfo(contextKey, "Request:" + jsonRequest.toString());
+			logInfo(contextKey, "Request " + url);
 			if (isDebugEnabled(contextKey)) {
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-						.put(url).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+						.put(url).then().log().status().extract().response();
 			} else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).put(url);
 			if (response.getStatusCode() == 401 || response.getStatusCode() == 500) {
@@ -1204,7 +1191,7 @@ public class RestClient {
 			AuthTokenStore.put(contextKey, role, token);
 		}
 		if (response.getBody().asString().startsWith("{")) {
-			logInfo(contextKey, "Response:" + response.getBody().asString());
+			logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 			checkErrorResponse(response.getBody().asString(), url);
 			return new JSONObject(response.getBody().asString());
 		} else {
@@ -1225,10 +1212,10 @@ public class RestClient {
 			String token = AuthTokenStore.get(contextKey, role);
 
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
-			logInfo(contextKey, "Request:" + jsonRequest.toString());
+			logInfo(contextKey, "Request " + url);
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
-						.patch(url).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString())
+						.patch(url).then().log().status().extract().response();
 			else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).body(jsonRequest.toString()).patch(url);
 			if (response.getStatusCode() == 401 || response.getStatusCode() == 500) {
@@ -1251,7 +1238,7 @@ public class RestClient {
 			AuthTokenStore.put(contextKey, role, token);
 		}
 		if (response.getBody().asString().startsWith("{")) {
-			logInfo(contextKey, "Response:" + response.getBody().asString());
+			logInfo(contextKey, "Response status=" + response.getStatusCode() + " url=" + url);
 			checkErrorResponse(response.getBody().asString(), url);
 
 			return new JSONObject(response.getBody().asString()).getJSONObject(dataKey);
@@ -1263,13 +1250,13 @@ public class RestClient {
 	public static boolean initPreregToken(String url, JSONObject requestBody, String contextKey) {
 		try {
 			String jsonBody = requestBody.toString();
-			logInfo(contextKey, "Prereg logger " + jsonBody);
+			logInfo(contextKey, "Prereg request " + url);
 
 			Response response = null;
 			try {
 				if (isDebugEnabled(contextKey))
-					response = requestSpec(contextKey).log().all().contentType("application/json").body(jsonBody).post(url).then().log()
-							.all().extract().response();
+					response = requestSpec(contextKey).log().method().log().uri().contentType("application/json").body(jsonBody).post(url).then().log()
+							.status().extract().response();
 				else
 					response = requestSpec(contextKey).contentType("application/json").body(jsonBody).post(url);
 			} catch (Exception e) {
@@ -1445,8 +1432,8 @@ public class RestClient {
 			Map<String, Object> mapPathParam = pathParam == null ? null : pathParam.toMap();
 
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
-						.get(url, mapPathParam).then().log().all().extract().response();
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam)
+						.get(url, mapPathParam).then().log().status().extract().response();
 
 			else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).queryParams(mapParam).get(url,
@@ -1494,7 +1481,7 @@ public class RestClient {
 			HttpEntity entity = response.getEntity();
 			if (entity != null) {
 				result = EntityUtils.toString(entity);
-				logInfo(contextKey, result);
+				logInfo(contextKey, "status=" + code);
 			}
 			InternalApiManualRecorder.record(contextKey, method, uriStr, reqHeaders.toString(), jsonBody, code,
 					respHeaders.toString(), result);
@@ -1524,7 +1511,7 @@ public class RestClient {
 
 			Cookie kukki = new Cookie.Builder(AUTHORIZATION, token).build();
 			if (isDebugEnabled(contextKey))
-				response = requestSpec(contextKey).log().all().cookie(kukki).contentType(ContentType.JSON).get(urlAct).then().log().all()
+				response = requestSpec(contextKey).log().method().log().uri().cookie(kukki).contentType(ContentType.JSON).get(urlAct).then().log().status()
 						.extract().response();
 			else
 				response = requestSpec(contextKey).cookie(kukki).contentType(ContentType.JSON).get(urlAct);
@@ -1542,7 +1529,7 @@ public class RestClient {
 		checkErrorResponse(response.getBody().asString(), url);
 		if (response != null && response.getStatusCode() == 200) {
 
-			logInfo(contextKey, response.getBody().asString());
+			logInfo(contextKey, "status=" + response.getStatusCode());
 
 			JSONObject jsonResponse = new JSONObject(response.getBody().asString());
 
@@ -1560,14 +1547,14 @@ public class RestClient {
 
 		Response response = null;
 		if (isDebugEnabled(contextKey))
-			response = requestSpec(contextKey).log().all().contentType(ContentType.JSON).get(urlAct).then().log().all().extract()
+			response = requestSpec(contextKey).log().method().log().uri().contentType(ContentType.JSON).get(urlAct).then().log().status().extract()
 					.response();
 		else
 			response = requestSpec(contextKey).contentType(ContentType.JSON).get(urlAct);
 
 		if (response != null && response.getStatusCode() == 200) {
 			checkErrorResponse(response.getBody().asString(), urlAct);
-			logInfo(contextKey, response.getBody().asString());
+			logInfo(contextKey, "status=" + response.getStatusCode());
 
 			JSONObject jsonResponse = new JSONObject(response.getBody().asString());
 
