@@ -132,7 +132,14 @@ public class ResidentModel implements Serializable {
 	}
 
 	public void writePersona(String filePath) throws IOException {
-		Files.write(Paths.get(filePath), this.toJSONString().getBytes());
+		if (filePath == null || filePath.isBlank() || filePath.contains("..")) {
+			throw new SecurityException("Invalid persona file path");
+		}
+		Path path = Paths.get(filePath).toAbsolutePath().normalize();
+		if (path.toString().contains("..")) {
+			throw new SecurityException("Invalid persona file path");
+		}
+		Files.write(path, this.toJSONString().getBytes(StandardCharsets.UTF_8));
 	}
 
 	public static void main(String[] args) {

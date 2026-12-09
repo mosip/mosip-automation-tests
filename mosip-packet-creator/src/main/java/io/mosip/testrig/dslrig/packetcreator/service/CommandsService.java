@@ -3,7 +3,6 @@ package io.mosip.testrig.dslrig.packetcreator.service;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 
 
 import java.io.FileReader;
@@ -12,7 +11,10 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.regex.Pattern;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
@@ -40,6 +42,7 @@ import static io.restassured.RestAssured.given;
 import io.mosip.testrig.dslrig.dataprovider.util.CommonUtil;
 import io.mosip.testrig.dslrig.dataprovider.util.RestClient;
 import io.mosip.testrig.dslrig.dataprovider.util.ServiceException;
+import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
 
 @Service
 public class CommandsService {
@@ -63,6 +66,9 @@ public class CommandsService {
 	private String packetManagerCachesPath;
 
 	private static final String[] PACKET_MANAGER_CACHE_NAMES = { "packet", "packets", "tags" };
+	private static final Pattern SAFE_MACHINE_ID = Pattern.compile("^[A-Za-z0-9._-]+$");
+	private static final String PRIVATE_KEYS_DIR = "privatekeys";
+	private static final String PACKETS_TEMP_KEY = "packets_";
 
 	@Value("${mosip.test.persona.configpath}")
 	private String personaConfigPath;
@@ -279,21 +285,24 @@ public class CommandsService {
 	}
 
 	public String writeToFile(String contextKey, Properties requestData, long offset) throws IOException {
-
-
+		if (requestData == null) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null, "request body is required");
+		}
 		String filePath = requestData.getProperty("filePath");
 		String base64data = requestData.getProperty("base64data");
-		byte[] data = Base64.decode(base64data.getBytes());
-		File myFile = new File(filePath);
-
-
-		try (RandomAccessFile accessor = new RandomAccessFile(myFile, "rws");) {
+		if (base64data == null || base64data.isBlank()) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null, "base64data is required");
+		}
+		Path safePath = resolveExistingPacketPath(filePath, contextKey);
+		byte[] data = Base64.decode(base64data.getBytes(StandardCharsets.UTF_8));
+		try (RandomAccessFile accessor = new RandomAccessFile(safePath.toFile(), "rws")) {
+			if (offset < 0 || offset > accessor.length()) {
+				throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null, "offset is out of range");
+			}
 			accessor.seek(offset);
 			accessor.write(data);
-		} catch (Exception ex) {
-			logger.error(ex.getMessage());
 		}
-		return filePath;
+		return safePath.toString();
 	}
 
 	public String execute(String testcaseId, boolean bSync) {
@@ -349,42 +358,98 @@ public class CommandsService {
 	}
 
 	public String generatekey(String contextKey, String machineId) {
-		KeyPairGenerator keyGenerator = null;
+		if (machineId == null || !SAFE_MACHINE_ID.matcher(machineId).matches()) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_MACHINE_ID");
+		}
 		try {
-			keyGenerator = KeyPairGenerator.getInstance("RSA");
+			KeyPairGenerator keyGenerator = KeyPairGenerator.getInstance("RSA");
 			keyGenerator.initialize(2048, new SecureRandom());
 			final KeyPair keypair = keyGenerator.generateKeyPair();
-			createKeyFile(String.valueOf(personaConfigPath) + File.separator + "privatekeys//" + machineId + ".reg.key",
-					keypair.getPrivate().getEncoded());
-			final String publicKey = java.util.Base64.getEncoder().encodeToString(keypair.getPublic().getEncoded());
-			return publicKey;
-		} catch (NoSuchAlgorithmException e) {
-			logger.error(e.getMessage());
+			Path keyFile = resolvePrivateKeyPath(machineId);
+			Files.createDirectories(keyFile.getParent());
+			Files.write(keyFile, keypair.getPrivate().getEncoded());
+			return java.util.Base64.getEncoder().encodeToString(keypair.getPublic().getEncoded());
+		} catch (ServiceException se) {
+			throw se;
+		} catch (Exception e) {
+			logger.error("generatekey", e);
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "GENERATE_KEY_FAIL", null, e);
 		}
-		return null;
-
 	}
 
-	private static void createKeyFile(final String fileName, final byte[] key) {
-		logger.info("Creating file : " + fileName);
+	private Path resolvePrivateKeyPath(String machineId) {
+		if (personaConfigPath == null || personaConfigPath.isBlank()) {
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "GENERATE_KEY_FAIL", null,
+					"persona config path is not configured");
+		}
+		Path keysDir = Paths.get(personaConfigPath, PRIVATE_KEYS_DIR).toAbsolutePath().normalize();
+		Path keyFile = keysDir.resolve(machineId + ".reg.key").normalize();
+		if (!keyFile.startsWith(keysDir) || keyFile.toString().contains("..")) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_KEY_PATH");
+		}
+		return keyFile;
+	}
+
+	/**
+	 * Packet corruption writes only into an existing file under a context scratch
+	 * directory ({@code packets_}) or the context mount temp. Arbitrary paths are rejected.
+	 */
+	private Path resolveExistingPacketPath(String filePath, String contextKey) throws IOException {
+		if (filePath == null || filePath.isBlank() || filePath.contains("..")) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null, "invalid file path");
+		}
+		Path resolved = Paths.get(filePath).toAbsolutePath().normalize();
+		if (resolved.toString().contains("..")) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null, "invalid file path");
+		}
+		Path matchedRoot = findWriteRoot(resolved, contextKey);
+		if (matchedRoot == null || !resolved.startsWith(matchedRoot.toAbsolutePath().normalize())) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null,
+					"file path is outside allowed packet directories");
+		}
+		if (!Files.isRegularFile(resolved)) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null, "file does not exist");
+		}
+		Path real;
+		Path realRoot;
 		try {
-			Throwable t = null;
-			try {
-				final FileOutputStream os = new FileOutputStream(fileName);
-				try {
-					os.write(key);
-				} finally {
-					if (os != null) {
-						os.close();
+			real = resolved.toRealPath();
+			realRoot = matchedRoot.toRealPath();
+		} catch (IOException e) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null,
+					"file path is outside allowed packet directories");
+		}
+		if (!real.startsWith(realRoot)) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "WRITE_TO_FILE_FAIL", null,
+					"file path is outside allowed packet directories");
+		}
+		return real;
+	}
+
+	private Path findWriteRoot(Path candidate, String contextKey) {
+		if (contextKey != null && !contextKey.isBlank()) {
+			Object packets = VariableManager.getVariableValue(contextKey, PACKETS_TEMP_KEY);
+			if (packets != null) {
+				for (String segment : packets.toString().split(",")) {
+					String trimmed = segment.trim();
+					if (trimmed.isEmpty()) {
+						continue;
+					}
+					Path root = Paths.get(trimmed).toAbsolutePath().normalize();
+					if (candidate.startsWith(root)) {
+						return root;
 					}
 				}
-			} finally {
-				final Throwable exception = null;
-				t = exception;
-
 			}
-		} catch (IOException e) {
-			logger.error(e.getMessage());
+			Object mount = VariableManager.getVariableValue(contextKey, "mountPath");
+			Object temp = VariableManager.getVariableValue(contextKey, "mosip.test.temp");
+			if (mount != null && temp != null && !(mount.toString().isBlank() && temp.toString().isBlank())) {
+				Path ctxTemp = Paths.get(mount.toString() + temp.toString()).toAbsolutePath().normalize();
+				if (candidate.startsWith(ctxTemp)) {
+					return ctxTemp;
+				}
+			}
 		}
+		return null;
 	}
 }

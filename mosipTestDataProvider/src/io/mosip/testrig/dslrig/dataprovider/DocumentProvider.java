@@ -3,7 +3,10 @@ package io.mosip.testrig.dslrig.dataprovider;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
@@ -27,11 +30,10 @@ import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
 
 public class DocumentProvider {
 
-    private static TemplateEngine initTemplateEngine(String contextKey) {
+    private static TemplateEngine initTemplateEngine(String contextKey) throws IOException {
 
         FileTemplateResolver resolver = new FileTemplateResolver();
-        resolver.setPrefix(System.getProperty("java.io.tmpdir")
-                + VariableManager.getVariableValue(contextKey, "mosip.test.persona.documentsdatapath"));
+        resolver.setPrefix(resolveDocumentTemplatePrefix(contextKey));
 
         resolver.setSuffix(".html");
         resolver.setTemplateMode(TemplateMode.HTML);
@@ -40,6 +42,35 @@ public class DocumentProvider {
         engine.setTemplateResolver(resolver);
 
         return engine;
+    }
+
+    /**
+     * Document templates stay under the JVM temp directory. The context value is only a
+     * relative suffix (for example profile_resource/documents_data/templates) and cannot
+     * retarget Thymeleaf at an arbitrary folder.
+     */
+    private static String resolveDocumentTemplatePrefix(String contextKey) throws IOException {
+        Object configured = VariableManager.getVariableValue(contextKey, "mosip.test.persona.documentsdatapath");
+        if (configured == null || configured.toString().isBlank()) {
+            throw new IOException("Document template path is not configured");
+        }
+        String relative = configured.toString().replace('\\', '/').trim();
+        while (relative.startsWith("/")) {
+            relative = relative.substring(1);
+        }
+        if (relative.isBlank() || relative.contains("..") || relative.contains(":")) {
+            throw new IOException("Invalid document template path");
+        }
+        Path tempRoot = Paths.get(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize();
+        Path prefix = tempRoot.resolve(relative).normalize();
+        if (!prefix.startsWith(tempRoot) || prefix.toString().contains("..")) {
+            throw new IOException("Document template path is outside the temp directory");
+        }
+        String prefixText = prefix.toString();
+        if (!prefixText.endsWith(File.separator)) {
+            prefixText = prefixText + File.separator;
+        }
+        return prefixText;
     }
 
     private static String parseTemplate(String templateName,

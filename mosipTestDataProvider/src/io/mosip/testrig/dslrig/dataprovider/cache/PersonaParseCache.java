@@ -46,7 +46,13 @@ public final class PersonaParseCache {
 	}
 
 	public static ResidentModel readPersona(String filePath) throws IOException {
+		if (filePath == null || filePath.isBlank() || filePath.contains("..")) {
+			throw new IOException("Invalid persona file path");
+		}
 		Path absolute = Paths.get(filePath).toAbsolutePath().normalize();
+		if (absolute.toString().contains("..")) {
+			throw new IOException("Invalid persona file path");
+		}
 		long modified = Files.getLastModifiedTime(absolute).toMillis();
 		String cacheKey = absolute + "@" + modified;
 

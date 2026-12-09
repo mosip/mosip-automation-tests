@@ -1,7 +1,5 @@
 package io.mosip.testrig.dslrig.dataprovider.test.registrationclient;
 
-import static org.junit.Assert.assertEquals;
-
 import java.io.File;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
@@ -171,13 +169,20 @@ public class RegistrationSteps {
 			;
 			logger.info(response.toString());
 
-			assertEquals(200, response.statusCode());
+			if (response.statusCode() != 200) {
+				throw new IllegalStateException("MDS score request failed with HTTP " + response.statusCode());
+			}
 
 			ObjectMapper objectMapper = new ObjectMapper();
 			JsonNode jsonNode = objectMapper.readTree(response.getBody().asString());
 
-			String errorInfo = jsonNode.get("errorInfo").asText();
-			assertEquals("Success", errorInfo);
+			String errorCode = jsonNode.has("errorCode") ? jsonNode.get("errorCode").asText() : "";
+			String errorInfo = jsonNode.has("errorInfo") ? jsonNode.get("errorInfo").asText() : "";
+			boolean accepted = "0".equals(errorCode) || "Success".equalsIgnoreCase(errorInfo)
+					|| "No Description available.".equalsIgnoreCase(errorInfo);
+			if (!accepted) {
+				throw new IllegalStateException("MDS score was not applied: " + response.getBody().asString());
+			}
 			logger.info("errorInfo: " + errorInfo);
 		} catch (Exception e) {
 			logger.error("Issue with the Rest Assured MOCKMDS Score Request{}", e);

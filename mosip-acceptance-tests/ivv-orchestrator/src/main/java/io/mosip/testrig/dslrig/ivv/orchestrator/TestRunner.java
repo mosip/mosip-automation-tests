@@ -146,7 +146,7 @@ public class TestRunner {
 		List<String> suitefiles = new ArrayList<String>();
 		String os = System.getProperty("os.name");
 		LOGGER.info(os);
-		if (checkRunType().contains("IDE") || os.toLowerCase().contains("windows") == true) {
+		if (checkRunType().contains("IDE")) {
 			homeDir = new File(TestResources.getResourcePath().replace("/MosipTestResource/MosipTemporaryTestResource", "") + "testngFile");
 			LOGGER.info("IDE Home Dir=" + homeDir);
 		} else {
@@ -435,6 +435,12 @@ public class TestRunner {
 
 	public static String getExternalResourcePath() {
 		ensureResourcePathsInitialized();
+		if ("JAR".equalsIgnoreCase(cachedRunType) && cachedGlobalResourcePath != null) {
+			File extractedConfig = new File(cachedGlobalResourcePath, "config");
+			if (extractedConfig.isDirectory()) {
+				return cachedGlobalResourcePath;
+			}
+		}
 		return cachedExternalResourcePath;
 	}
 

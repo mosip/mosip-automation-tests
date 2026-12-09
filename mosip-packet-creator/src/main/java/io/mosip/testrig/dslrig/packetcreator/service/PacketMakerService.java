@@ -69,6 +69,7 @@ import io.mosip.testrig.dslrig.dataprovider.util.CommonUtil;
 import io.mosip.testrig.dslrig.dataprovider.util.DemographicMissFieldUtil;
 import io.mosip.testrig.dslrig.dataprovider.util.RestClient;
 import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
+import io.mosip.testrig.dslrig.packetcreator.util.PersonaPathValidator;
 
 @Service
 public class PacketMakerService {
@@ -233,6 +234,9 @@ public class PacketMakerService {
 
 	@Autowired
 	private ContextUtils contextUtils;
+
+	@Autowired
+	private PersonaPathValidator personaPathValidator;
 
 	private PacketSyncService packetSyncService;
 
@@ -874,18 +878,15 @@ public class PacketMakerService {
 
 	private String createTempTemplate(String templatePacket, String rid, String contextKey)
 			throws IOException, SecurityException {
-		Path sourceDirectory = Paths.get(templatePacket);
-		String centerId = VariableManager.getVariableValue(contextKey, "mosip.test.regclient.centerid").toString();
-		String machineId = VariableManager.getVariableValue(contextKey, "machineid").toString();
-		String tempDir = null;
-		if (VariableManager.getVariableValue(contextKey, PACKETPATH).toString().equals(""))
-			tempDir = workDirectory + File.separator + rid + "-" + centerId + "_" + machineId + "-"
-					+ getcurrentTimeStamp();
-		else
-			tempDir = VariableManager.getVariableValue(contextKey, PACKETPATH).toString() + File.separator + rid + "-"
-					+ centerId + "_" + machineId + "-" + getcurrentTimeStamp();
-		Path targetDirectory = Paths.get(tempDir);
-		FileSystemUtils.copyRecursively(sourceDirectory, targetDirectory);
+		Path sourceDirectory = resolveTemplateSource(templatePacket, contextKey);
+		String centerId = safePathToken(
+				VariableManager.getVariableValue(contextKey, "mosip.test.regclient.centerid").toString(), "center id");
+		String machineId = safePathToken(VariableManager.getVariableValue(contextKey, "machineid").toString(),
+				"machine id");
+		String folderName = safePathToken(rid, "registration id") + "-" + centerId + "_" + machineId + "-"
+				+ getcurrentTimeStamp();
+		Path targetDirectory = resolveTemplateTarget(folderName, contextKey);
+		FileSystemUtils.copyRecursively(sourceDirectory.toFile(), targetDirectory.toFile());
 		// Templates are generated under REGISTRATION_CLIENT. A resident update packet
 		// keeps that layout but is stored with source RESIDENT.
 		if ("RESIDENT".equalsIgnoreCase(activeTemplateSource())) {
@@ -897,8 +898,38 @@ public class PacketMakerService {
 				Files.move(clientLayout, residentLayout);
 			}
 		}
-		setupTemplateName(tempDir, rid, contextKey);
+		setupTemplateName(targetDirectory.toString(), rid, contextKey);
 		return targetDirectory.toString();
+	}
+
+	private Path resolveTemplateSource(String templatePacket, String contextKey) throws IOException {
+		return personaPathValidator.validateTemplateDirectory(templatePacket, templateFolder, contextKey);
+	}
+
+	private Path resolveTemplateTarget(String folderName, String contextKey) throws IOException {
+		Object packetPath = VariableManager.getVariableValue(contextKey, PACKETPATH);
+		Path parent;
+		if (packetPath == null || packetPath.toString().isBlank()) {
+			parent = Paths.get(workDirectory).toAbsolutePath().normalize();
+		} else {
+			parent = Paths.get(packetPath.toString()).toAbsolutePath().normalize();
+			Path workRoot = Paths.get(workDirectory).toAbsolutePath().normalize();
+			if (parent.toString().contains("..") || !parent.startsWith(workRoot)) {
+				throw new IOException("Packet output path is outside the work directory");
+			}
+		}
+		Path target = parent.resolve(folderName).normalize();
+		if (!target.startsWith(parent) || target.toString().contains("..")) {
+			throw new IOException("Invalid packet output path");
+		}
+		return target;
+	}
+
+	private static String safePathToken(String value, String label) {
+		if (value == null || !value.matches("[A-Za-z0-9._-]+")) {
+			throw new SecurityException("Invalid " + label);
+		}
+		return value;
 	}
 
 	private void setupTemplateName(String templateRootPath, String regId, String contextKey) throws SecurityException {
@@ -1011,7 +1042,8 @@ public class PacketMakerService {
 			return;
 		}
 		try {
-			ResidentModel resident = ResidentModel.readPersona(personaPath);
+			Path safePersonaPath = personaPathValidator.validatePersonaFile(personaPath, contextKey);
+			ResidentModel resident = ResidentModel.readPersona(safePersonaPath.toString());
 			List<String> miss = resident.getMissAttributes();
 			if (miss == null || miss.isEmpty()) {
 				return;
