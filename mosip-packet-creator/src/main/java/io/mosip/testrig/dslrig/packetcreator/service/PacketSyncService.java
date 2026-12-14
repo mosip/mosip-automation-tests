@@ -1379,13 +1379,40 @@ public class PacketSyncService {
 		return "Ln" + System.currentTimeMillis();
 	}
 
+	/**
+	 * Lazy persona generation leaves {@code biometric} unset on disk until a packet
+	 * template is built. Hash and mock-ABIS reads happen before that write, so
+	 * assemble and persist capture here.
+	 */
+	private ResidentModel loadPersonaForBiometrics(String personaPath, String contextKey) throws Exception {
+		ResidentModel persona = loadPersona(personaPath, contextKey);
+		boolean dirty = false;
+		if (PersonaBiometricsAssembler.needsAssembly(persona)) {
+			PersonaBiometricsAssembler.ensureAssembled(persona,
+					PersonaBiometricsAssembler.hintsFromResident(persona), contextKey);
+			dirty = true;
+		}
+		if (persona.getBiometric() != null && persona.getBiometric().getCapture() == null) {
+			MDSRCaptureModel capture = BiometricDataProvider.regenBiometricViaMDS(persona, contextKey, "Registration",
+					"60", "NEW");
+			if (capture != null && capture.getLstBiometrics() != null) {
+				persona.getBiometric().setCapture(capture.getLstBiometrics());
+				dirty = true;
+			}
+		}
+		if (dirty) {
+			persistPersona(persona, personaPath, contextKey);
+		}
+		return persona;
+	}
+
 	public String getPersonaData(List<UpdatePersonaDto> getPersonaRequest, String contextKey) throws Exception {
 
 		Properties retProp = new Properties();
 
 		for (UpdatePersonaDto req : getPersonaRequest) {
 
-			ResidentModel persona = loadPersona(req.getPersonaFilePath(), contextKey);
+			ResidentModel persona = loadPersonaForBiometrics(req.getPersonaFilePath(), contextKey);
 			List<String> retrieveAttrs = req.getRetriveAttributeList();
 			if (retrieveAttrs != null) {
 				for (String attr : retrieveAttrs) {
@@ -1767,13 +1794,16 @@ public class PacketSyncService {
 	}
 
 	public String setPersonaMockABISExpectation(List<MockABISExpectationsDto> expectations, String contextKey)
-			throws JSONException, NoSuchAlgorithmException, IOException {
+			throws Exception {
 
 		String bdbString = "";
 		String[] duplicateBdbs;
 		for (MockABISExpectationsDto expct : expectations) {
 
-			ResidentModel persona = loadPersona(expct.getPersonaPath(), contextKey);
+			ResidentModel persona = loadPersonaForBiometrics(expct.getPersonaPath(), contextKey);
+			if (persona.getBiometric() == null || persona.getBiometric().getCapture() == null) {
+				throw new IOException("Persona biometric capture is missing for " + expct.getPersonaPath());
+			}
 
 			List<String> modalities = expct.getModalities();
 			List<MDSDeviceCaptureModel> capFingers = persona.getBiometric().getCapture()
