@@ -298,13 +298,20 @@ public final class CrvsIdJsonBuilder {
 			if (validateToken) {
 				identity.put("deceasedInformer", RestClient.getToken("crvs", contextKey));
 			}
-			identity.put("declaredAsDeceased", "Y");
+			Object declared = VariableManager.getVariableValue(contextKey, "crvsDeclaredAsDeceased");
+			identity.put("declaredAsDeceased", declared == null || declared.toString().isBlank() ? "Y" : declared.toString());
+			VariableManager.removeVariableValue(contextKey, "crvsDeclaredAsDeceased");
 			if (uin != null && !uin.isEmpty()) {
 				identity.put("UIN", uin);
 			}
-			LocalDate today = LocalDate.now();
-			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd");
-			String formattedDate = today.format(formatter);
+			Object declarationDate = VariableManager.getVariableValue(contextKey, "crvsDeceasedDeclarationDate");
+			String formattedDate;
+			if (declarationDate == null || declarationDate.toString().isBlank()) {
+				formattedDate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
+			} else {
+				formattedDate = declarationDate.toString();
+			}
+			VariableManager.removeVariableValue(contextKey, "crvsDeceasedDeclarationDate");
 			identity.put("deceasedDeclarationDate", formattedDate);
 		} else if (process.contains("UPDATE")) {
 			if (validateToken) {
