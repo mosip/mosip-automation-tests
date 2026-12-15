@@ -8328,3 +8328,45 @@ And I get uin by rid where source registration ID is the saved second registrati
 And I verify notification where notification type is updated, and email is the saved email
 Then I check ridstage where registration ID is the saved second registration ID, and RID stage is PRINT_SERVICE, and stage status is PROCESSED
 And I delete packet data
+
+  @scenario_291
+  @Negative_Test
+  @persona_ResidentMaleAdult
+  @group_CRVS_Update
+  Scenario: Infant CRVS external packet update fails when it refers to an in-progress infant registration and when it refers to a rejected infant registration that has no UIN
+Given I get ping health where component is packetcreator
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get ping health where component is targetenv
+And I get resident data where persona type is adult, and guardian flag is false, and gender and biometric flags is Male and store result in parent persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved parent persona file path and store result in parent packet template path
+And I generate and upload packet skipping prereg where persona file path is the saved parent persona file path, and packet template path is the saved parent packet template path and store result in parent registration ID
+And I check status where packet status is PROCESSED, and registration ID is the saved parent registration ID
+And I get uin by rid where source registration ID is the saved parent registration ID and store result in parent UIN
+And I update resident with uin where persona file path is the saved parent persona file path, and UIN is the saved parent UIN
+And I get resident data where persona type is infant, and guardian flag is true, and gender and biometric flags is Male and false and false and true and store result in child persona file path
+And I update resident with guardian skipping pre reg where guardian persona file path is the saved parent persona file path, and child persona file path is the saved child persona file path
+And I get packet template where packet type is NEW, and persona file path is the saved child persona file path and store result in child packet template path
+And I packetcreator where packet type is NEW, and template path is the saved child packet template path and store result in child packet zip path
+And I ridsync where packet type is NEW, and packet zip path is the saved child packet zip path and store result in child registration ID
+And I packetsync where packet zip path is the saved child packet zip path
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I update demo or bio details where bio type is 0, and miss fields is 0, and update attributes is name, and persona file is the saved child persona file path
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_UPDATE, and parameter 3 is the saved child persona file path, and parameter 4 is true, and parameter 5 is the saved child registration ID and store result in second registration ID
+And I sync external packet where packet zip path is the saved second registration ID
+Then I check ridstage where registration ID is the saved second registration ID, and RID stage is INTERNAL_WORKFLOW_ACTION, and stage status is FAILED
+And I read pre req where pre-requisite data index is 1 and store result in environment 1 details
+And I set context where context key is env_context, and pre-requisite details is the saved environment 1 details, and generate private key is false
+And I get packet template where packet type is NEW, and persona file path is the saved child persona file path and store result in rejected child packet template path
+And I packetcreator where packet type is NEW, and template path is the saved rejected child packet template path and store result in rejected child packet zip path
+And I rid sync rejected where packet type is NEW, and packet zip path is the saved rejected child packet zip path and store result in rejected registration ID
+And I packetsync where packet zip path is the saved rejected child packet zip path
+And I check status where packet status is REREGISTER, and registration ID is the saved rejected registration ID
+Then I check ridstage where registration ID is the saved rejected registration ID, and RID stage is VALIDATE_PACKET, and stage status is REJECTED
+And I read pre req where pre-requisite data index is 4 and store result in external packet environment details
+And I set context where context key is env_context, and pre-requisite details is the saved external packet environment details, and generate private key is false, and registration status or invalidation flag is EXTERNAL
+And I create and upload external packet where persona file path is CRVS1, and packet template path is CRVS_UPDATE, and parameter 3 is the saved child persona file path, and parameter 4 is true, and parameter 5 is the saved rejected registration ID and store result in third registration ID
+And I sync external packet where packet zip path is the saved third registration ID
+Then I check ridstage where registration ID is the saved third registration ID, and RID stage is INTERNAL_WORKFLOW_ACTION, and stage status is FAILED
+And I delete packet data
