@@ -7287,7 +7287,7 @@ And I update demo or bio details where bio type is face and finger and iris, and
 And I update resident with uin where persona file path is the saved persona file path, and UIN is the saved uin1
 And I get packet template where packet type is UPDATE, and persona file path is the saved persona file path and store result in update packet template path
 And I generate and upload packet skipping prereg where persona file path is the saved persona file path, and packet template path is the saved update packet template path and store result in second registration ID
-And I check status where packet status is FAILED, and registration ID is the saved second registration ID
+And I check status where packet status is REJECTED, and registration ID is the saved second registration ID
 And I delete mock expect where modality hash value is the saved modality hash value
 And I delete packet data
 
