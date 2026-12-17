@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import io.mosip.testrig.dslrig.dataprovider.biometric.MdsCaptureService;
 import io.mosip.testrig.dslrig.dataprovider.biometric.MdsPortRegistry;
+import io.mosip.testrig.dslrig.dataprovider.biometric.MockSbiManager;
 import io.mosip.testrig.dslrig.dataprovider.preparation.MasterdataCacheStore;
 import io.mosip.testrig.dslrig.dataprovider.util.AuthTokenStore;
 import io.mosip.testrig.dslrig.dataprovider.util.internalapi.InternalApiLogCollector;
@@ -60,6 +61,7 @@ public class ContextResetService {
 		SchemaUtil.clearMemoryCache();
 		ContextUtils.clearServerContextCache();
 		PacketSyncService.clearSlotQueue();
+		MockSbiManager.stopAllSBI();
 		MdsPortRegistry.clearAll();
 		MdsCaptureService.clearContextLocks();
 		Introspector.flushCaches();
