@@ -89,9 +89,9 @@ livenessProbe:
     path: /v1/packetcreator/actuator/health
     port: 8080
   initialDelaySeconds: 20
-  periodSeconds: 10
-  timeoutSeconds: 5
-  failureThreshold: 6
+  periodSeconds: 15
+  timeoutSeconds: 10
+  failureThreshold: 8
   successThreshold: 1
 
 readinessProbe:
@@ -127,15 +127,16 @@ resources:
   # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
   limits:
     cpu: 700m
-    memory: 3000Mi
+    memory: 5500Mi
   requests:
     cpu: 700m
-    memory: 3000Mi
+    memory: 4500Mi
 
 additionalResources:
   ## Specify any JAVA_OPTS string here. These typically will be specified in conjunction with above resources
   ## Example: java_opts: "-Xms500M -Xmx500M"
-  javaOpts: "-Xms2500M -Xmx2500M"
+  ## Heap stays below the cgroup limit so native OpenCV, metaspace, and mock-SBI stacks fit.
+  javaOpts: "-Xms3200M -Xmx3200M -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/home/mosip/mountvolume"
 
 ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
 ## Clamav container already runs as 'mosip' user, so we may not need to enable this

@@ -12,7 +12,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.mosip.mock.sbi.test.CentralizedMockSBI;
 import io.mosip.testrig.dslrig.dataprovider.mds.MDSClient;
 import io.mosip.testrig.dslrig.dataprovider.mds.MDSClientInterface;
 import io.mosip.testrig.dslrig.dataprovider.mds.MDSClientNoMDS;
@@ -33,9 +32,8 @@ public final class MdsCaptureService {
 
 	private static final ConcurrentHashMap<String, Object> MDS_CONTEXT_LOCKS = new ConcurrentHashMap<>();
 
-	// CentralizedMockSBI.localStore is a plain HashMap (not thread-safe). All
-	// startSBI/stopSBI calls must be serialized through this global lock to prevent
-	// concurrent HashMap corruption when multiple scenarios run in parallel.
+	// Mock SBI device helpers keep process-wide instances keyed by port.
+	// Serialize start/stop so parallel scenarios cannot share a half-stopped server.
 	private static final Object SBI_MAP_LOCK = new Object();
 
 	private static Object mdsLockFor(String contextKey) {
@@ -76,7 +74,7 @@ public final class MdsCaptureService {
 	private static MDSRCaptureModel regenBiometricViaMDSUnderLock(ResidentModel resident, String contextKey, String purpose,
 			String qualityScore, String process) throws Exception {
 		synchronized (SBI_MAP_LOCK) {
-			CentralizedMockSBI.stopSBI(contextKey);
+			MockSbiManager.stopSBI(contextKey);
 		}
 		BiometricDataModel biodata = null;
 		MDSRCaptureModel capture = null;
@@ -109,7 +107,7 @@ public final class MdsCaptureService {
 								VariableManager.getVariableValue(VariableManager.NS_DEFAULT, "invalidCertpath")
 										.toString());
 					else
-						p12path = Paths.get(System.getProperty("java.io.tmpdir"),
+						p12path = DeviceCertStore.keystoreDir(
 								VariableManager.getVariableValue(contextKey, "db-server").toString());
 
 					RestClient.logInfo(contextKey, "p12path" + p12path);
@@ -120,7 +118,7 @@ public final class MdsCaptureService {
 					while (maxLoopCount > 0) {
 						try {
 							synchronized (SBI_MAP_LOCK) {
-								port = CentralizedMockSBI.startSBI(contextKey, "Registration", "Biometric Device",
+								port = MockSbiManager.startSBI(contextKey, "Registration", "Biometric Device",
 										p12path.toString());
 							}
 						} catch (Exception e) {
@@ -369,7 +367,7 @@ public final class MdsCaptureService {
 			MdsPortRegistry.remove(contextKey);
 			try {
 				synchronized (SBI_MAP_LOCK) {
-					CentralizedMockSBI.stopSBI(contextKey);
+					MockSbiManager.stopSBI(contextKey);
 				}
 			} catch (Throwable t) {
 				logger.warn("Failed to stop SBI for context {}", contextKey, t);
