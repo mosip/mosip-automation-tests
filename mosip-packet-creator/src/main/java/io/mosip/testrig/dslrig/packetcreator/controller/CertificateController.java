@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.mosip.mock.sbi.devicehelper.SBIDeviceHelper;
 import io.mosip.testrig.dslrig.dataprovider.BiometricDataProvider;
+import io.mosip.testrig.dslrig.dataprovider.biometric.DeviceCertStore;
 import io.mosip.testrig.dslrig.dataprovider.variables.VariableManager;
 import io.mosip.testrig.dslrig.packetcreator.openapi.OpenApiConstants;
 import io.mosip.testrig.dslrig.packetcreator.openapi.OpenApiDocumentation;
@@ -91,11 +92,7 @@ public class CertificateController {
 			if (dbServer.isEmpty() || dbServer.contains("..") || dbServer.contains("/") || dbServer.contains("\\")) {
 				return "{\"error\":\"Invalid db-server context value\"}";
 			}
-			Path baseDir = Paths.get(System.getProperty("java.io.tmpdir")).normalize().toAbsolutePath();
-			Path targetDir = baseDir.resolve(dbServer).normalize();
-			if (!targetDir.startsWith(baseDir)) {
-				return "{\"error\":\"Invalid db-server context value\"}";
-			}
+			Path targetDir = DeviceCertStore.keystoreDir(dbServer);
 			File file = targetDir.resolve("device-dsk-partner.p12").toFile();
 			if (!file.getParentFile().exists()) {
 				file.getParentFile().mkdirs();
