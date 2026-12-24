@@ -49,10 +49,8 @@ public class S3Adapter {
 		if (connection != null)
 			return connection;
 
-		logger.info("ConfigManager.getS3UserKey() :: "+dslConfigManager.getS3UserKey());
 		logger.info("ConfigManager.getS3Host() :: "+dslConfigManager.getS3Host());
 		logger.info("ConfigManager.getS3Region() :: "+dslConfigManager.getS3Region());
-		logger.info("ConfigManager.getS3SecretKey() :: "+dslConfigManager.getS3SecretKey());
 		try {
 			AWSCredentials awsCredentials = new BasicAWSCredentials(dslConfigManager.getS3UserKey(),
 					dslConfigManager.getS3SecretKey());

@@ -147,8 +147,11 @@ public final class VariableManager {
 
 			props.forEach((key, value) -> {
 				setVariableValue(contextKey, key.toString(), value);
-				logger.info(contextKey, ".{}", key.toString(), "={}", value.toString());
+				if (logger.isDebugEnabled() && !isSensitiveKey(key.toString())) {
+					logger.debug("Loaded property {}", key);
+				}
 			});
+			logger.info("Loaded {} properties from {}", props.size(), propFile);
 			bRet = true;
 
 		} catch (IOException e) {
@@ -197,17 +200,26 @@ public final class VariableManager {
 		if (!logger.isDebugEnabled()) {
 			return;
 		}
-		StringBuffer s = new StringBuffer();
+		StringBuilder s = new StringBuilder();
 		for (String nameSpace : varNameSpaces.keySet()) {
 			Cache<String, Object> cache = varNameSpaces.get(nameSpace);
-			s.append("Contents of Namespace: " + nameSpace + "\\n");
+			s.append("Contents of Namespace: ").append(nameSpace).append('\n');
 			for (Cache.Entry<String, Object> entry : cache) {
 				String varName = entry.getKey();
-				Object value = entry.getValue();
-				s.append(varName + " = " + value + "\\n");
+				Object value = isSensitiveKey(varName) ? "***" : entry.getValue();
+				s.append(varName).append(" = ").append(value).append('\n');
 			}
 		}
-		logger.info(s.toString());
+		logger.debug(s.toString());
+	}
+
+	private static boolean isSensitiveKey(String key) {
+		if (key == null) {
+			return false;
+		}
+		String normalized = key.toLowerCase();
+		return normalized.contains("password") || normalized.contains("secret") || normalized.contains("token")
+				|| normalized.contains("credential") || normalized.contains("key");
 	}
 
 	@Deprecated
